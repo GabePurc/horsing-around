@@ -83,14 +83,14 @@ error, and the server corrected no move. Screenshots: `build/run/smoke/<version>
 most players run the plain model.
 
 - `-PsmokeNoPack`: no Fresh Animations. `-PsmokePlain`: no EMF, ETF or pack.
-- `-PsmokeWithoutMod` (Fabric only): this mod off; corrections only warn. It fails at the course (a vanilla horse gets stuck).
+- `-PsmokeWithoutMod` (Fabric only): this mod off; corrections only warn. It fails at the course.
 - `-PsmokeWild=<seed>` (`-PsmokeWildAt=x,z` for a fixed start): a two-minute gallop over a real world, failing on any correction. Seed
   2145202720632702597 at 7,41 crosses a dip that once rubber-banded.
 - `-PsmokeCloseUp` (`=150` near the front; default 90, the side): 1920x1080 close shots every tick (`closeup-*.png`) and the
   neck's numbers, for anything that should stay attached.
 - NeoForge and Forge: `:<version>-neoforge:runSmoke` or `-forge:`, results under the node's name. Forge 1.20.1's horse is one of
   Realistic Horse Genetics' (`-PnoGenetics` for vanilla's).
-- `-Picy` (Fabric 1.20.1, 1.21.1, 1.21.11, Forge 1.20.1, NeoForge 1.21.1): rides Icy's cart instead (`icy-*.png`), failing if this mod's cart hooks don't fit. On `auditMixins`: with Icy's jar.
+- `-Picy` (builds with `icy_mods`): rides Icy's cart (`icy-*.png`), failing unless this mod's hooks fit. Audits (not NeoForge's) load Icy's.
 - `-PepicFight` (Forge 1.20.1, NeoForge 1.21.1): with Epic Fight, which draws the rider in a swing; `=vanilla` its other mode,
   `=attack` swings at a gallop.
 

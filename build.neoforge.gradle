@@ -135,7 +135,13 @@ dependencies {
 	if (epicFight) {
 		add runtimeMod, "maven.modrinth:epic-fight:${project.epic_fight_version}"
 	}
-	if (withIcy) {
+	// (Not in NeoForge's audit games: Icy's own HorseSaddleSlotMixin misses a field the recompiled game names differently.
+	// The smoke run, which fails unless this mod's cart hooks fit, checks them there instead.)
+	def icyInAudit = forge || !gradle.startParameter.taskNames.any { it.toLowerCase().contains("audit") }
+	if (withIcy && !icyInAudit) {
+		logger.lifecycle("-Picy: NeoForge's audit runs without Icy's Better Horses (its own mixin breaks a dev game); runSmoke -Picy checks the hooks.")
+	}
+	if (withIcy && icyInAudit) {
 		project.icy_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
 	}
 
