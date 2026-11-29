@@ -51,12 +51,9 @@ sourceSets {
 	main.java.exclude 'dev/horsingaround/fabric/**', "dev/horsingaround/${forge ? 'neoforge' : 'forge'}/**"
 	client.java.exclude 'dev/horsingaround/client/fabric/**', "dev/horsingaround/client/${forge ? 'neoforge' : 'forge'}/**"
 	main.resources.exclude 'fabric.mod.json', forge ? 'META-INF/neoforge.mods.toml' : 'META-INF/mods.toml'
-	// (Icy's Better Horses is Fabric and NeoForge only; Realistic Horse Genetics Forge only.)
+	// (Realistic Horse Genetics is Forge only.)
 	if (forge) {
-		main.java.exclude 'dev/horsingaround/mixin/icy/**'
-		client.java.exclude 'dev/horsingaround/client/mixin/icy/**'
-		main.resources.exclude 'horsingaround.icy.mixins.json'
-		client.resources.exclude 'horsingaround.icy.client.mixins.json', 'horsingaround.emf.client.mixins.json'
+		client.resources.exclude 'horsingaround.emf.client.mixins.json'
 	} else {
 		client.java.exclude 'dev/horsingaround/client/mixin/rhg/**'
 		client.resources.exclude 'horsingaround.rhg.client.mixins.json'
@@ -69,8 +66,10 @@ configurations {
 
 // -PepicFight: Epic Fight in every game of the builds it ships for (dev only; it draws and moves the player itself).
 def epicFight = project.hasProperty("epicFight") && project.hasProperty("epic_fight_version")
+// -Picy: Icy's Better Horses in the smoke test and the mixin audit of the builds it ships for (icy_mods).
+def withIcy = project.hasProperty("icy") && project.hasProperty("icy_mods")
 configure(modDev) {
-	version = forge ? "${mc}-${epicFight ? project.epic_fight_forge_version : project.forge_version}" : project.neoforge_version
+	version = forge ? "${mc}-${epicFight ? project.epic_fight_forge_version : withIcy ? project.icy_forge_version : project.forge_version}" : project.neoforge_version
 	addModdingDependenciesTo sourceSets.client
 
 	mods {
@@ -136,6 +135,15 @@ dependencies {
 	if (epicFight) {
 		add runtimeMod, "maven.modrinth:epic-fight:${project.epic_fight_version}"
 	}
+	// (Not in NeoForge's audit games: Icy's own HorseSaddleSlotMixin misses a field the recompiled game names differently.
+	// The smoke run, which fails unless this mod's cart hooks fit, checks them there instead.)
+	def icyInAudit = forge || !gradle.startParameter.taskNames.any { it.toLowerCase().contains("audit") }
+	if (withIcy && !icyInAudit) {
+		logger.lifecycle("-Picy: NeoForge's audit runs without Icy's Better Horses (its own mixin breaks a dev game); runSmoke -Picy checks the hooks.")
+	}
+	if (withIcy && icyInAudit) {
+		project.icy_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
+	}
 
 	if (forge) {
 		// Optional integration: Realistic Horse Genetics' horses ride, and its model gets the ride's legs (ride/Genetics).
@@ -160,7 +168,7 @@ dependencies {
 
 if (forge) {
 	// The mixin configs each name their refmap; the jar's manifest lists the configs (Forge for 1.20.1 has no list in mods.toml).
-	def mixinConfigs = ["horsingaround.mixins.json", "horsingaround.client.mixins.json", "horsingaround.rhg.client.mixins.json"]
+	def mixinConfigs = ["horsingaround.mixins.json", "horsingaround.client.mixins.json", "horsingaround.rhg.client.mixins.json", "horsingaround.icy.mixins.json", "horsingaround.icy.client.mixins.json"]
 	def refmaps = [processResources: "horsingaround.refmap.json", processClientResources: "horsingaround.client.refmap.json"]
 	mixin {
 		add sourceSets.main, refmaps.processResources
@@ -181,8 +189,8 @@ if (forge) {
 	// A name the annotation processor can't map is only a warning, and a mixin that misses in every player's game: an error here.
 	tasks.withType(JavaCompile).configureEach {
 		options.compilerArgs.add("-Werror")
-		// (Epic Fight's games run on the newer Forge it asks for, which marks things this code needs on the jar's Forge for removal.)
-		if (epicFight) {
+		// (Epic Fight's and Icy's games run on the newer Forge they ask for, which marks things this code needs on the jar's Forge for removal.)
+		if (epicFight || withIcy) {
 			options.compilerArgs.add("-Xlint:-removal")
 		}
 	}
@@ -229,6 +237,12 @@ if (forge) {
 	configurations.register("releaseAuditMods") { transitive = false }
 	dependencies {
 		releaseAuditMods "maven.modrinth:realistic-horse-genetics:${project.rhg_version}"
+		if (withIcy) {
+			project.icy_mods.split(',').each { releaseAuditMods "maven.modrinth:${it.trim()}" }
+		}
+	}
+	if (withIcy) {
+		ext.releaseAuditForgeVersion = project.icy_forge_version
 	}
 	ext.releaseAuditJar = releaseJar
 	ext.releaseAuditAssets = tasks.named("downloadAssets").flatMap { it.assetPropertiesFile }
