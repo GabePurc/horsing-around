@@ -105,7 +105,7 @@ public abstract class CameraMixin {
 				this.detached = true;
 				return;
 			}
-			// (Spatial GUI moves the camera at the end of this method, which skipping it would skip: see horsingaround$eyes.)
+			// (Spatial GUI moves the camera at the end of this method, which skipping it would skip: see horsingaround$endOfPlacing.)
 			this.horsingaround$rideAtEnd = true;
 		}
 		original.call(partialTicks);
@@ -120,9 +120,12 @@ public abstract class CameraMixin {
 			RideCamera.updateFrame(this.minecraft, partialTicks);
 		}
 		if (RideCamera.isActive(e, this.minecraft)) {
-			this.level = level;
-			this.horsingaround$place(e, partialTicks);
-			return;
+			if (!CameraMods.spatialGuiFraming()) {
+				this.level = level;
+				this.horsingaround$place(e, partialTicks);
+				return;
+			}
+			this.horsingaround$rideAtEnd = true;
 		}
 		original.call(level, e, detached, mirrored, partialTicks);
 	}
@@ -135,9 +138,12 @@ public abstract class CameraMixin {
 			RideCamera.updateFrame(this.minecraft, partialTicks);
 		}
 		if (RideCamera.isActive(e, this.minecraft)) {
-			this.level = level;
-			this.horsingaround$place(e, partialTicks);
-			return;
+			if (!CameraMods.spatialGuiFraming()) {
+				this.level = level;
+				this.horsingaround$place(e, partialTicks);
+				return;
+			}
+			this.horsingaround$rideAtEnd = true;
 		}
 		original.call(level, e, detached, mirrored, partialTicks);
 	}
@@ -173,9 +179,27 @@ public abstract class CameraMixin {
 	//? if >=26.1 {
 	@Inject(method = "alignWithEntity", at = @At("RETURN"))
 	private void horsingaround$eyes(final float partialTicks, final CallbackInfo ci) {
+		this.horsingaround$endOfPlacing(partialTicks);
+	}
+	//?} elif >=1.21.11 {
+	/*@Inject(method = "setup", at = @At("RETURN"))
+	private void horsingaround$eyes(final Level level, final Entity e, final boolean detached, final boolean mirrored, final float partialTicks, final CallbackInfo ci) {
+		this.horsingaround$endOfPlacing(partialTicks);
+	}
+	*///?} else {
+	/*@Inject(method = "setup", at = @At("RETURN"))
+	private void horsingaround$eyes(final BlockGetter level, final Entity e, final boolean detached, final boolean mirrored, final float partialTicks, final CallbackInfo ci) {
+		this.horsingaround$endOfPlacing(partialTicks);
+	}
+	*///?}
+
+	/**
+	 * Where vanilla's placing ends: the riding camera over vanilla's while Spatial GUI frames a screen, which it does from here
+	 * (after this, this mixin's priority being low); else the first-person eyes.
+	 */
+	@Unique
+	private void horsingaround$endOfPlacing(final float partialTicks) {
 		if (this.horsingaround$rideAtEnd) {
-			// The riding camera over vanilla's, before Spatial GUI frames its screen from there (it comes after, this mixin's
-			// priority being low).
 			this.horsingaround$rideAtEnd = false;
 			this.horsingaround$placeRide(this.entity, partialTicks);
 			this.detached = true;
@@ -183,17 +207,6 @@ public abstract class CameraMixin {
 		}
 		this.horsingaround$firstPerson(partialTicks);
 	}
-	//?} elif >=1.21.11 {
-	/*@Inject(method = "setup", at = @At("RETURN"))
-	private void horsingaround$eyes(final Level level, final Entity e, final boolean detached, final boolean mirrored, final float partialTicks, final CallbackInfo ci) {
-		this.horsingaround$firstPerson(partialTicks);
-	}
-	*///?} else {
-	/*@Inject(method = "setup", at = @At("RETURN"))
-	private void horsingaround$eyes(final BlockGetter level, final Entity e, final boolean detached, final boolean mirrored, final float partialTicks, final CallbackInfo ci) {
-		this.horsingaround$firstPerson(partialTicks);
-	}
-	*///?}
 
 	@Unique
 	private void horsingaround$firstPerson(final float partialTicks) {

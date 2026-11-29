@@ -12,12 +12,12 @@ public final class Tests {
 	}
 
 	public static List<ClientGameTest> all() {
-		// (Icy's, Real Camera's, Spatial GUI's and the store's and gallery's are 26.3's alone until their compat packs move, issue 127.)
+		// (Icy's, Real Camera's and the store's and gallery's are 26.3's alone until their compat packs move, issue 127.)
 		return List.of(
 			new RideFeelTest(), new TerrainRideTest(), new PerfTest(), new MountsTest(), new ServerRideTest(), new HatTest(),
-			new SettingsTest(), new ThirdPersonTest(),
+			new SettingsTest(), new ThirdPersonTest(), new SpatialGuiTest(),
 			//? if >=26.3
-			new IcyFeaturesTest(), new RealCameraTest(), new SpatialGuiTest(), new GalleryTest(), new StoreMediaTest(),
+			new IcyFeaturesTest(), new RealCameraTest(), new GalleryTest(), new StoreMediaTest(),
 			new TestSummary()
 		);
 	}

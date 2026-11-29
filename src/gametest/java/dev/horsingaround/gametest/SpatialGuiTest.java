@@ -23,10 +23,11 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Screens opened from the saddle with Spatial GUI, which draws them on a plane in the world and moves the camera to frame
  * it: the player's own inventory and the horse's, standing and at a gallop, in first and third person. Its view has to take
- * over without fighting the riding camera, and the riding camera has to come back after. Runs in the spatialgui compat pack.
+ * over without fighting the riding camera, and the riding camera has to come back after. Runs in the spatialgui compat pack
+ * (26.3) and with -PspatialGui -Ptests=spatialgui (Fabric and NeoForge 1.21.1).
  */
 public final class SpatialGuiTest implements ClientGameTest {
-	private static final String SPEED_ATTRIBUTE = "0.225d";
+	private static final double SPEED = 0.225;
 	/**
 	 * Spatial GUI eases its camera over 300 ms, about six ticks: the most of its whole move done in one tick. A snap does it
 	 * all at once (1.0, before the riding camera made way for its framing); its easing measured 0.66 at most, on a slow tick.
@@ -54,7 +55,7 @@ public final class SpatialGuiTest implements ClientGameTest {
 				.create()) {
 			final TestServerContext server = world.getServer();
 			server.runCommand("time set noon");
-			server.runCommand("gamerule spawn_mobs false");
+			server.runCommand(Versions.rule("spawn_mobs") + " false");
 			world.getConnection().waitForChunksRender();
 			ctx.runOnClient(mc -> mc.options.chatVisibility().set(ChatVisiblity.HIDDEN));
 
@@ -171,8 +172,8 @@ public final class SpatialGuiTest implements ClientGameTest {
 		ctx.waitTicks(20);
 		world.getConnection().waitForChunksRender();
 		final String tag = "spatial_" + x;
-		server.runCommand(String.format(Locale.ROOT, "summon " + TestHorse.TYPE + " %d.5 -60 0.5 {Tame:1b,Variant:1,Rotation:[180f,0f],NoAI:1b,"
-			+ "equipment:{saddle:{id:\"minecraft:saddle\",count:1}},attributes:[{id:\"minecraft:movement_speed\",base:%s}],Tags:[\"%s\"]}", x, SPEED_ATTRIBUTE, tag));
+		server.runCommand(String.format(Locale.ROOT, "summon %s %d.5 -60 0.5 {Tame:1b,Variant:1,Rotation:[180f,0f],NoAI:1b,%s,%s,Tags:[\"%s\"]}",
+			TestHorse.TYPE, x, Versions.saddle(), Versions.attributes("movement_speed", SPEED), tag));
 		for (int attempt = 0; attempt < 10 && !ctx.computeOnClient(mc -> mc.player.getVehicle() instanceof AbstractHorse); attempt++) {
 			ctx.waitTicks(5);
 			server.runCommand("data merge entity @e[type=" + TestHorse.TYPE + ",tag=" + tag + ",limit=1] {NoAI:0b}");

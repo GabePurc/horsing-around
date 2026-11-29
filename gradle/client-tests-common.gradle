@@ -54,7 +54,7 @@ def lightTestGame = { task, File dir ->
 	// games load the libraries from elsewhere, and the game's system report logs an error for a missing one.)
 	task.systemProperty "org.lwjgl.system.SharedLibraryExtractPath", new File(dir, "natives").absolutePath
 	task.systemProperty "horsingaround.lowSettings", lowSettings
-	task.systemProperty "horsingaround.frameClock", lowSettings && !clientTests.contains("perf") && !project.hasProperty("realTime")
+	task.systemProperty "horsingaround.frameClock", lowSettings && !clientTests.contains("perf") && !clientTests.contains("spatialgui") && !project.hasProperty("realTime")
 	task.systemProperty "horsingaround.smooth", project.findProperty("smooth") ?: ""
 	task.systemProperty "horsingaround.smoothDump", project.findProperty("smoothDump") ?: ""
 	task.maxHeapSize = "2G"
