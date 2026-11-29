@@ -30,8 +30,10 @@ import org.jspecify.annotations.Nullable;
  * Clients hear the server's choice in {@code StylePayload}.
  */
 public final class IcyCompat {
+	/** Its namespace, and its mod id on Fabric. */
 	public static final String MOD_ID = "icys-better-horses";
-	public static final boolean LOADED = Platform.isModLoaded(MOD_ID);
+	/** (Forge and NeoForge mod ids can't have hyphens: there it is {@code icys_better_horses}.) */
+	public static final boolean LOADED = Platform.isModLoaded(MOD_ID) || Platform.isModLoaded("icys_better_horses");
 	/** The horses Icy's mod rides: vanilla's horse, donkey, mule and undead horses, and its breeds. */
 	private static final TagKey<net.minecraft.world.entity.EntityType<?>> ICY_HORSES = TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(MOD_ID, "horses"));
 	private static final MethodHandles.Lookup LOOKUP = MethodHandles.publicLookup();

@@ -87,7 +87,7 @@ public final class SmokeTest {
 	private static final String WILD = System.getProperty("horsingaround.smoke.wild");
 	private static final int WILD_TICKS = 2400;
 	/**
-	 * -Picy (the Fabric builds Icy's Better Horses ships for, below 26.3, where the compat runs have it): instead of
+	 * -Picy (the builds Icy's Better Horses ships for, below 26.3, where the compat runs have it): instead of
 	 * the usual ride, one of Icy's carts behind the horse, its rider as drawn looking back, at a gallop
 	 * and in a turn (screenshots/icy-*.png).
 	 */
@@ -458,7 +458,7 @@ public final class SmokeTest {
 			case FINISH -> {
 				if (ICY) {
 					LOGGER.info(
-						"Horsing Around smoke test passed: Icy's cart, leaning {} degrees over a trench (0 where its hooks do not fit) and angled {} off the horse in a turn, its bed bouncing {} blocks",
+						"Horsing Around smoke test passed: Icy's cart, leaning {} degrees over a trench and angled {} off the horse in a turn, its bed bouncing {} blocks",
 						fmt(this.cartLean), fmt(this.cartAngle), fmt(this.cartBounce)
 					);
 					this.exitIn = 40;
@@ -633,7 +633,7 @@ public final class SmokeTest {
 
 	/**
 	 * -Picy: Icy's cart behind the horse. Standing, the rider looks ahead, then back over a shoulder (the body stays
-	 * square on the bench). Where this mod's cart hooks fit, a trench is dug under one wheel and the cart leans over, its
+	 * square on the bench). A trench is dug under one wheel and the cart leans over, its
 	 * rider with it, seen from behind. Then a gallop and a hard turn, from the side and from behind. (The rider's own
 	 * camera throughout: the game draws the player for no other.)
 	 */
@@ -645,20 +645,26 @@ public final class SmokeTest {
 			this.camera(minecraft, minecraft.player, CameraType.THIRD_PERSON_BACK, SIDE_FOV_STILL, false);
 			this.sideView = true;
 		} else if (t == 40) {
+			// (Issue 179: on Forge, where Icy's mod id is icys_better_horses, this mod didn't see it nor hook its cart, and seated
+			// the rider on the saddle, ahead of the bench.)
+			if (!dev.horsingaround.ride.IcyCompat.LOADED) {
+				throw new IllegalStateException("This mod doesn't see Icy's Better Horses installed");
+			}
 			if (!this.jobFinished() || Float.isNaN(cartYaw)) {
 				throw new IllegalStateException("No cart of Icy's is hitched behind the horse");
 			}
-			LOGGER.info("smoke: Icy's cart is hitched; this mod's cart hooks {}", cart == null ? "don't fit here: the cart moves as Icy's mod has it" : "fit");
+			if (cart == null) {
+				throw new IllegalStateException("This mod's hooks on Icy's cart don't fit: the cart and its rider are where Icy's mod has them");
+			}
+			LOGGER.info("smoke: Icy's cart is hitched, and this mod's cart hooks fit");
 			this.shoot(minecraft, ICY_SHOTS[0]);
 			minecraft.player.setYRot(150.0F);
 		} else if (t == 70) {
 			this.shoot(minecraft, ICY_SHOTS[1]);
 			minecraft.player.setYRot(0.0F);
-			if (cart != null) {
-				this.job(Scene::trench);
-				this.sideView = false;
-			}
-		} else if (t == 110 && cart != null) {
+			this.job(Scene::trench);
+			this.sideView = false;
+		} else if (t == 110) {
 			this.cartLean = Math.abs(cart.horsingaround$roll(1.0F));
 			if (!this.jobFinished() || this.cartLean < 5.0F) {
 				throw new IllegalStateException("The cart doesn't lean over a trench under one wheel: " + fmt(this.cartLean) + " degrees");
@@ -683,10 +689,10 @@ public final class SmokeTest {
 		} else if (t == 280) {
 			minecraft.options.keyUp.setDown(false);
 		} else if (t >= 320) {
-			if (cart != null && this.cartAngle < 5.0F) {
+			if (this.cartAngle < 5.0F) {
 				throw new IllegalStateException("The cart never angled off the horse in a hard turn: " + fmt(this.cartAngle) + " degrees");
 			}
-			if (cart != null && this.cartBounce > 0.001F) {
+			if (this.cartBounce > 0.001F) {
 				throw new IllegalStateException("The cart's bed bounces as it rolls: " + fmt(this.cartBounce) + " blocks");
 			}
 			if (!this.icyModelRidden) {
@@ -696,7 +702,7 @@ public final class SmokeTest {
 		}
 		// Rolling: how far Icy's wheel animation lifts the bed (none, behind a horse this mod rides), and whether the rider
 		// rides the motion of Icy's own model, measured as it is posed.
-		if (t >= 150 && t < 280 && cart != null) {
+		if (t >= 150 && t < 280) {
 			try {
 				this.cartBounce = Math.max(this.cartBounce, Math.abs((float) cart.getClass().getMethod("bedBounce").invoke(cart)));
 			} catch (final ReflectiveOperationException e) {

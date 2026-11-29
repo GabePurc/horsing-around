@@ -90,7 +90,7 @@ most players run the plain model.
   neck's numbers, for anything that should stay attached.
 - NeoForge and Forge: `:<version>-neoforge:runSmoke` or `-forge:`, results under the node's name. Forge 1.20.1's horse is one of
   Realistic Horse Genetics' (`-PnoGenetics` for vanilla's).
-- `-Picy` (Fabric 1.20.1, 1.21.1, 1.21.11): rides Icy's cart instead (`icy-*.png`). On `auditMixins`: with Icy's jar.
+- `-Picy` (Fabric 1.20.1, 1.21.1, 1.21.11, Forge 1.20.1, NeoForge 1.21.1): rides Icy's cart instead (`icy-*.png`), failing if this mod's cart hooks don't fit. On `auditMixins`: with Icy's jar.
 - `-PepicFight` (Forge 1.20.1, NeoForge 1.21.1): with Epic Fight, which draws the rider in a swing; `=vanilla` its other mode,
   `=attack` swings at a gallop.
 
