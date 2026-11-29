@@ -1,6 +1,7 @@
 package dev.horsingaround.client.mixin;
 
 import dev.horsingaround.client.RideCamera;
+import dev.horsingaround.client.compat.CameraMods;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.Camera;
@@ -60,6 +61,10 @@ public abstract class CameraMixin {
 	@Shadow
 	private float yRot;
 
+	/** This frame's riding camera is placed where vanilla's placing ends, for Spatial GUI to frame its screen from. */
+	@Unique
+	private boolean horsingaround$rideAtEnd;
+
 	/** Render-thread scratch for the first-person nod. */
 	@Unique
 	private static final float[] NOD = new float[1];
@@ -95,9 +100,13 @@ public abstract class CameraMixin {
 	private void horsingaround$rideCamera(final float partialTicks, final Operation<Void> original) {
 		final Entity e = this.entity;
 		if (RideCamera.isActive(e, this.minecraft)) {
-			this.horsingaround$placeRide(e, partialTicks);
-			this.detached = true;
-			return;
+			if (!CameraMods.spatialGuiFraming()) {
+				this.horsingaround$placeRide(e, partialTicks);
+				this.detached = true;
+				return;
+			}
+			// (Spatial GUI moves the camera at the end of this method, which skipping it would skip: see horsingaround$eyes.)
+			this.horsingaround$rideAtEnd = true;
 		}
 		original.call(partialTicks);
 	}
@@ -164,6 +173,14 @@ public abstract class CameraMixin {
 	//? if >=26.1 {
 	@Inject(method = "alignWithEntity", at = @At("RETURN"))
 	private void horsingaround$eyes(final float partialTicks, final CallbackInfo ci) {
+		if (this.horsingaround$rideAtEnd) {
+			// The riding camera over vanilla's, before Spatial GUI frames its screen from there (it comes after, this mixin's
+			// priority being low).
+			this.horsingaround$rideAtEnd = false;
+			this.horsingaround$placeRide(this.entity, partialTicks);
+			this.detached = true;
+			return;
+		}
 		this.horsingaround$firstPerson(partialTicks);
 	}
 	//?} elif >=1.21.11 {

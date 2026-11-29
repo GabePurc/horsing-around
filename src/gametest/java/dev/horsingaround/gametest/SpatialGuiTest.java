@@ -27,10 +27,15 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class SpatialGuiTest implements ClientGameTest {
 	private static final String SPEED_ATTRIBUTE = "0.225d";
-	/** Spatial GUI's own easing in and out: a jump bigger than this in a tick (blocks, against the rider) is a fight. */
-	private static final double MOST_IN_A_TICK = 1.0;
-	/** Back where the riding camera sat before the screen (blocks). */
-	private static final double BACK_TO_RIDE = 0.15;
+	/**
+	 * Spatial GUI eases its camera over 300 ms, about six ticks: the most of its whole move done in one tick. A snap does it
+	 * all at once (1.0, before the riding camera made way for its framing); its easing measured 0.66 at most, on a slow tick.
+	 */
+	private static final double MOST_IN_A_TICK = 0.8;
+	/** Framing the screen moves the camera this far off the riding camera at least (blocks; it measured 2.6 to 3.6). */
+	private static final double FRAMED = 1.5;
+	/** Back where the riding camera sat before the screen (blocks; it measured under 0.01). */
+	private static final double BACK_TO_RIDE = 0.05;
 
 	private final List<String> report = new ArrayList<>();
 	private int failures;
@@ -150,11 +155,10 @@ public final class SpatialGuiTest implements ClientGameTest {
 		log("  %s: %s at speed %.3f; the camera moved %.2f from the ride camera, at most %.2f in a tick (%.2f closing); back %.3f off where it sat",
 			what, screenName, speed, moved, fastest, closing, after.distanceTo(rest));
 		check(what + ": Spatial GUI draws the screen", active);
-		if (camera != CameraType.FIRST_PERSON) {
-			check(what + ": Spatial GUI frames it (the camera moves off the ride camera)", moved >= 0.3);
-		}
-		check(what + ": no snap while open (blocks in a tick)", fastest, 0.0, MOST_IN_A_TICK);
-		check(what + ": no snap closing (blocks in a tick)", closing, 0.0, MOST_IN_A_TICK);
+		// (From first person too: it frames the screen from behind, as in third.)
+		check(what + ": Spatial GUI frames it (blocks off the camera)", moved, FRAMED, 100.0);
+		check(what + ": eased opening (most of the move in a tick)", fastest / Math.max(moved, 0.01), 0.0, MOST_IN_A_TICK);
+		check(what + ": eased closing (most of the move in a tick)", closing / Math.max(moved, 0.01), 0.0, MOST_IN_A_TICK);
 		check(what + ": the riding camera is back after (blocks off)", after.distanceTo(rest), 0.0, BACK_TO_RIDE);
 		check(what + ": the horse rides on after (blocks in 2 s)", rodeOn, 3.0, 100.0);
 	}

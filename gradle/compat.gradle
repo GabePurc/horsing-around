@@ -172,7 +172,8 @@ compatPacks.keySet().each { name ->
 			jvmArgs.add("-Dhorsingaround.horse=" + compatPackHorse[name])
 		}
 		jvmArgs.add("-Dhorsingaround.scenario=")
-		jvmArgs.add("-Dhorsingaround.frameClock=" + !project.hasProperty("realTime"))
+		// (Spatial GUI eases its camera on the real clock: at the frame clock's pace a tick saw more of its easing than in play.)
+		jvmArgs.add("-Dhorsingaround.frameClock=" + (!project.hasProperty("realTime") && name != "spatialgui"))
 		// (X11 on Linux, from a Wayland session's shell too: with RenderSystemMixin in the tests, as these can't be given an environment.)
 		if (System.getProperty("os.name").startsWith("Linux") && System.getenv("DISPLAY") != null) {
 			jvmArgs.add("-Dorg.lwjgl.opengl.contextAPI=native")

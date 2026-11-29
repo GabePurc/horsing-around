@@ -36,6 +36,8 @@ public final class CameraMods {
 	 */
 	private static boolean perspectiveApi = Platform.isModLoaded("perspective_api") && PerspectiveApi.IS_CURRENT != null;
 	private static final boolean LEAWIND = Platform.isModLoaded("leawind_third_person");
+	/** Spatial GUI is installed, with an API this build knows (off for good once a call doesn't fit). */
+	private static boolean spatialGui = Platform.isModLoaded("spatial_gui") && SpatialGui.ACTIVE != null && SpatialGui.CLOSING != null;
 	/** F5 was down at the end of the last tick. */
 	private static boolean viewKeyDown;
 
@@ -63,6 +65,24 @@ public final class CameraMods {
 				PerspectiveApi.held = null;
 			}
 			viewKeyDown = down;
+		}
+	}
+
+	/**
+	 * Whether Spatial GUI shows a screen in the world or is easing the camera back from one. It frames the screen from where
+	 * the camera was placed, at the end of placing it, and eases back there: the riding camera is placed first and its work
+	 * kept on top (CameraMixin), so neither jumps.
+	 */
+	public static boolean spatialGuiFraming() {
+		if (!spatialGui) {
+			return false;
+		}
+		try {
+			return (boolean) SpatialGui.ACTIVE.invokeExact() || (boolean) SpatialGui.CLOSING.invokeExact();
+		} catch (final Throwable e) {
+			spatialGui = false;
+			LoggerFactory.getLogger("horsingaround").warn("Spatial GUI's API isn't one this version knows; the riding camera won't make way for its screens", e);
+			return false;
 		}
 	}
 
@@ -154,6 +174,23 @@ public final class CameraMods {
 		perspectiveApi = false;
 		PerspectiveApi.held = null;
 		LoggerFactory.getLogger("horsingaround").warn("Perspective API's API isn't one this version knows; the riding camera won't step aside for Leawind's Third Person", e);
+	}
+
+	/** Spatial GUI's API, found by name (only looked up when it is installed). */
+	private static final class SpatialGui {
+		private static final String API = "org.tastytrash.spatialGUI.api.SpatialGUIAPI";
+		/** {@code isActive()}: a screen is shown in the world. */
+		static final @Nullable MethodHandle ACTIVE = find("isActive");
+		/** {@code isClosingScreen()}: one is closing, the camera easing back. */
+		static final @Nullable MethodHandle CLOSING = find("isClosingScreen");
+
+		private static @Nullable MethodHandle find(final String name) {
+			try {
+				return MethodHandles.publicLookup().findStatic(Class.forName(API), name, MethodType.methodType(boolean.class));
+			} catch (final ReflectiveOperationException | LinkageError e) {
+				return null;
+			}
+		}
 	}
 
 	/** Only loaded when Shoulder Surfing Reloaded is. */
