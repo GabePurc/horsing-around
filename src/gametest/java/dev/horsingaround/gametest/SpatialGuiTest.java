@@ -105,9 +105,9 @@ public final class SpatialGuiTest implements ClientGameTest {
 		if ("horse".equals(screen)) {
 			input.pressKey(o -> o.keyInventory);
 		} else {
-			ctx.runOnClient(mc -> mc.setScreen(new InventoryScreen(mc.player)));
+			ctx.setScreen(() -> new InventoryScreen(Minecraft.getInstance().player));
 		}
-		ctx.waitFor(mc -> mc.screen != null);
+		ctx.waitFor(mc -> mc.gui.screen() != null);
 		input.releaseKey(o -> o.keyUp);
 		boolean active = false;
 		double moved = 0.0;
@@ -124,10 +124,10 @@ public final class SpatialGuiTest implements ClientGameTest {
 				ctx.takeScreenshot(shot + "_" + tick);
 			}
 		}
-		final String screenName = ctx.computeOnClient(mc -> mc.screen == null ? "none" : mc.screen.getClass().getSimpleName());
+		final String screenName = ctx.computeOnClient(mc -> mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName());
 		ctx.runOnClient(mc -> {
-			if (mc.screen != null) {
-				mc.screen.onClose();
+			if (mc.gui.screen() != null) {
+				mc.gui.screen().onClose();
 			}
 		});
 		double closing = 0.0;
