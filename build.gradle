@@ -64,6 +64,9 @@ def icyMods = withIcy ? project.icy_mods.split(',').collect { "maven.modrinth:${
 // -PspatialGui: Spatial GUI and the YACL it needs (spatial_gui_mods) in this version's dev runs, for its client test
 // (-Ptests=spatialgui), on the newer loader they ask for. 26.3's runs in the spatialgui compat pack.
 def spatialGuiMods = project.hasProperty("spatialGui") && project.hasProperty("spatial_gui_mods") ? project.spatial_gui_mods.split(',').collect { "maven.modrinth:${it.trim()}" } : []
+// -Ppunchy: Punchy! (punchy_mods) in this version's dev runs, for its client test (-Ptests=punchy), on the newer loader it
+// asks for. 26.3's runs in the punchy compat pack.
+def punchyMods = project.hasProperty("punchy") && project.hasProperty("punchy_mods") ? project.punchy_mods.split(',').collect { "maven.modrinth:${it.trim()}" } : []
 // (Loom leaves out the plain libraries a mod carries in its jar, such as GeckoLib 4's maths or YACL's parsers: the game gets
 // them unpacked.)
 def icyLibs = layout.buildDirectory.dir("smoke-icy-libs")
@@ -85,13 +88,14 @@ def leawindMods = project.hasProperty("leawind") && project.hasProperty("leawind
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	loomx.applyMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${withIcy ? project.icy_loader_version : spatialGuiMods ? project.spatial_gui_loader_version : project.loader_version}"
+	modImplementation "net.fabricmc:fabric-loader:${withIcy ? project.icy_loader_version : spatialGuiMods ? project.spatial_gui_loader_version : punchyMods && project.hasProperty('punchy_loader_version') ? project.punchy_loader_version : project.loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${withIcy && project.hasProperty('icy_fabric_api_version') ? project.icy_fabric_api_version : spatialGuiMods && project.hasProperty('spatial_gui_fabric_api_version') ? project.spatial_gui_fabric_api_version : project.fabric_api_version}"
 	if (withIcy) {
 		icyMods.each { modLocalRuntime it }
 	}
 	leawindMods.each { modLocalRuntime it }
 	spatialGuiMods.each { modLocalRuntime it }
+	punchyMods.each { modLocalRuntime it }
 	if (withIcy || spatialGuiMods) {
 		localRuntime fileTree(icyLibs) { include '*.jar'; builtBy unpackIcyLibs }
 	}
