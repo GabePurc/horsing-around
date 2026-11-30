@@ -17,7 +17,7 @@ public final class Tests {
 			new RideFeelTest(), new TerrainRideTest(), new PerfTest(), new MountsTest(), new ServerRideTest(), new HatTest(),
 			new SettingsTest(), new ThirdPersonTest(), new SpatialGuiTest(),
 			//? if >=26.3
-			new IcyFeaturesTest(), new RealCameraTest(), new GalleryTest(), new StoreMediaTest(),
+			new IcyFeaturesTest(), new RealCameraTest(), new PunchyTest(), new GalleryTest(), new StoreMediaTest(),
 			new TestSummary()
 		);
 	}

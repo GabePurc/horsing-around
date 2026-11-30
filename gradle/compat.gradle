@@ -102,6 +102,9 @@ def compatPacks = [
 		"spatial-gui:ftH16uMQ", // 1.12.0-hotfix (draws screens on a plane in the world and moves the camera to frame it)
 		"yacl:s9SjoFu1",        // 3.9.7+26.3-fabric
 	],
+	punchy: [
+		"punchy-fpa:JRytS9VK", // 3.2b (draws its own first-person arms and animates the view: a pack of its own)
+	],
 ]
 
 def compatTests = project.findProperty("compatTests")
