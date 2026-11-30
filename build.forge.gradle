@@ -191,13 +191,19 @@ minecraft {
 }
 
 dependencies {
-	implementation minecraft.dependency("net.minecraftforge:forge:${mc}-${project.forge_version}")
+	// (-Ppunchy: on the Forge Punchy! asks for, where that is newer than the oldest this jar runs on.)
+	def gameForge = project.hasProperty("punchy") && project.hasProperty("punchy_forge_version") ? project.punchy_forge_version : project.forge_version
+	implementation minecraft.dependency("net.minecraftforge:forge:${mc}-${gameForge}")
 
 	// Optional integration: ride the horse's real animated body when Entity Model Features animates it.
 	compileOnly "maven.modrinth:entity-model-features:${project.emf_version}"
 	compileOnly "maven.modrinth:entitytexturefeatures:${project.etf_version}"
 	// Optional integration: the riding camera steps aside while Shoulder Surfing Reloaded drives the camera.
 	compileOnly "maven.modrinth:shoulder-surfing-reloaded:${project.shoulder_surfing_version}"
+	// -Ppunchy: Punchy! (punchy_mods) in the games, for its client test (-Ptests=punchy).
+	if (project.hasProperty("punchy") && project.hasProperty("punchy_mods")) {
+		project.punchy_mods.split(',').each { runtimeOnly "maven.modrinth:${it.trim()}" }
+	}
 }
 if (srg) {
 	renamer.mappings(minecraft.dependency.toSrg)
@@ -334,7 +340,7 @@ tasks.matching { it.name in ["runClient", "runServer"] }.configureEach { task ->
 // (The cowboy hat is done with the render state from 1.21.2; before, two mixins keep a helmet off the supporter's head.)
 def hatMixins = sc.current.parsed.matches('>=1.21.2') ? '"AvatarRenderStateMixin", "AvatarRendererMixin",' : '"CustomHeadLayerMixin", "HumanoidArmorLayerMixin",'
 // (mods.toml asks for the loader by Forge's major version.)
-def resourceProps = [version: project.version.toString(), minecraft: project.minecraft_range, forge: project.forge_version, forgeMajor: project.forge_version.tokenize('.')[0], hatMixins: hatMixins]
+def resourceProps = [version: project.version.toString(), minecraft: project.minecraft_range, forge: project.findProperty("forge_range_from") ?: project.forge_version, forgeMajor: project.forge_version.tokenize('.')[0], hatMixins: hatMixins]
 tasks.matching { it.name in ["processResources", "processClientResources"] }.configureEach {
 	inputs.properties resourceProps
 	inputs.property "mixinMinVersion", "0.8"

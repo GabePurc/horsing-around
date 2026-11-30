@@ -148,6 +148,10 @@ dependencies {
 	if (project.hasProperty("spatialGui") && project.hasProperty("spatial_gui_mods")) {
 		project.spatial_gui_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
 	}
+	// -Ppunchy: Punchy! (punchy_mods), for its client test (-Ptests=punchy).
+	if (project.hasProperty("punchy") && project.hasProperty("punchy_mods")) {
+		project.punchy_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
+	}
 
 	if (forge) {
 		// Optional integration: Realistic Horse Genetics' horses ride, and its model gets the ride's legs (ride/Genetics).
