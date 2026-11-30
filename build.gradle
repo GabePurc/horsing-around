@@ -61,10 +61,14 @@ if (sc.current.parsed.matches('<26')) {
 // the smoke test then drives one of its carts (gradle/smoke-test.gradle).
 def withIcy = project.hasProperty("icy") && project.hasProperty("icy_mods")
 def icyMods = withIcy ? project.icy_mods.split(',').collect { "maven.modrinth:${it.trim()}" } : []
-// (Loom leaves out the plain libraries a mod carries in its jar, such as GeckoLib 4's maths: the game gets them unpacked.)
+// -PspatialGui: Spatial GUI and the YACL it needs (spatial_gui_mods) in this version's dev runs, for its client test
+// (-Ptests=spatialgui), on the newer loader they ask for. 26.3's runs in the spatialgui compat pack.
+def spatialGuiMods = project.hasProperty("spatialGui") && project.hasProperty("spatial_gui_mods") ? project.spatial_gui_mods.split(',').collect { "maven.modrinth:${it.trim()}" } : []
+// (Loom leaves out the plain libraries a mod carries in its jar, such as GeckoLib 4's maths or YACL's parsers: the game gets
+// them unpacked.)
 def icyLibs = layout.buildDirectory.dir("smoke-icy-libs")
 def unpackIcyLibs = tasks.register("unpackIcyLibs", Sync) {
-	def carried = configurations.detachedConfiguration(*icyMods.collect { dependencies.create(it) })
+	def carried = configurations.detachedConfiguration(*(icyMods + spatialGuiMods).collect { dependencies.create(it) })
 	carried.transitive = false
 	from({ carried.collect { zipTree(it) } }) {
 		include 'META-INF/jars/*.jar'
@@ -81,13 +85,16 @@ def leawindMods = project.hasProperty("leawind") && project.hasProperty("leawind
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	loomx.applyMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${withIcy ? project.icy_loader_version : project.loader_version}"
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${withIcy && project.hasProperty('icy_fabric_api_version') ? project.icy_fabric_api_version : project.fabric_api_version}"
+	modImplementation "net.fabricmc:fabric-loader:${withIcy ? project.icy_loader_version : spatialGuiMods ? project.spatial_gui_loader_version : project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${withIcy && project.hasProperty('icy_fabric_api_version') ? project.icy_fabric_api_version : spatialGuiMods && project.hasProperty('spatial_gui_fabric_api_version') ? project.spatial_gui_fabric_api_version : project.fabric_api_version}"
 	if (withIcy) {
 		icyMods.each { modLocalRuntime it }
-		localRuntime fileTree(icyLibs) { include '*.jar'; builtBy unpackIcyLibs }
 	}
 	leawindMods.each { modLocalRuntime it }
+	spatialGuiMods.each { modLocalRuntime it }
+	if (withIcy || spatialGuiMods) {
+		localRuntime fileTree(icyLibs) { include '*.jar'; builtBy unpackIcyLibs }
+	}
 	// The mixins use MixinExtras 0.4 (@WrapMethod), which Fabric Loader bundles from 0.16 on: for an older loader the
 	// jar carries its own copy (the loader then runs the newest copy any mod brings).
 	// (Decided by the oldest loader the jar claims to run on, see loader_minimum in gradle.properties.)

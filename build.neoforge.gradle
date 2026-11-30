@@ -144,6 +144,10 @@ dependencies {
 	if (withIcy && icyInAudit) {
 		project.icy_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
 	}
+	// -PspatialGui: Spatial GUI and the YACL it needs (spatial_gui_mods), for its client test (-Ptests=spatialgui).
+	if (project.hasProperty("spatialGui") && project.hasProperty("spatial_gui_mods")) {
+		project.spatial_gui_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
+	}
 
 	if (forge) {
 		// Optional integration: Realistic Horse Genetics' horses ride, and its model gets the ride's legs (ride/Genetics).

@@ -18,7 +18,7 @@ and log warnings. They run on this project's harness (`src/gametest/.../harness`
 
 Full runs: `./gradlew runClientGameTestParallel --continue` (every build; `:<version>:` for one) splits them into shards (`testShards`
 in `gradle/client-tests-common.gradle`, one alone with `runClientGameTest<Shard>`), two games at a time (`-PtestGames=N`), merges
-reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<loader>]/` for the rest) and lists failed checks. Only 26.3 runs `gallery`, `store`, Icy's and Real Camera's tests (their packs are 26.3's).
+reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<loader>]/` for the rest) and lists failed checks. Only 26.3 runs `gallery`, `store` and the packs' tests.
 
 ### Choosing what runs
 
@@ -97,17 +97,19 @@ most players run the plain model.
 ## Compatibility
 
 `./gradlew runCompat --continue` (26.3) runs tests in a production game per pack of popular mods (`compatPacks` in
-`gradle/compat.gradle`, pinned by Modrinth version id because some mods reuse version numbers). Results: `build/run/compat/<pack>/`.
+`gradle/compat.gradle`). Results: `build/run/compat/<pack>/`.
 Add a pack mod when a popular one appears. `-PcompatSections`, `-PcompatTests` change what runs. Play with a pack: `./gradlew playCompat<Pack>`,
 with worlds kept in `build/run/play/<pack>/`. Icy's boots onto a tamed horse pulling a cart (`PlayScene`;
 `-Pscene=wagon`, `horse`, or `none` to play normally; `-PsceneCheck=1` takes a screenshot there and quits).
 
-The `icys` pack rides an American Paint (`-Dhorsingaround.horse`, `TestHorse`) through the horse tests, which must pass as on a vanilla horse;
+The `icys` pack rides an American Paint (`TestHorse`) through the horse tests, which must pass as on a vanilla horse;
 `MountsTest` also checks a Friesian under both riding styles and the breeds' traits. `IcyFeaturesTest` (`-PcompatTests=icy`) rides Icy's gear on
 this mod's riding; while working on carts, `-PcompatSections=` runs only some of it (names in `runTest`).
 
 The `realcamera` pack rides first person over steps in each of Real Camera's modes (`RealCameraTest`). Leawind's Third Person
-stops at 26.2: `-Pleawind -Ptests=thirdperson` (`ThirdPersonTest`) on Fabric 1.20.1, 1.21.1 or 26.2.
+stops at 26.2: `-Pleawind -Ptests=thirdperson` on Fabric 1.20.1, 1.21.1 or 26.2.
+The `spatialgui` pack opens screens from the saddle (`SpatialGuiTest`, on the real clock Spatial GUI eases by); before 26.3,
+`-PspatialGui -Ptests=spatialgui`.
 
 Icy's features with only screens or keys aren't tested. Check by hand in `playCompatIcys`, on this mod's riding:
 
