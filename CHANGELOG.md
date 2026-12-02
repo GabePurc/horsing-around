@@ -2,6 +2,17 @@
 
 Each version's notes are written to paste straight into the store version pages.
 
+## 0.8.1
+
+Fixes Icy's Better Horses on Forge and NeoForge, where you sat between your horse and the cart you were driving, and makes Spatial GUI's screens open properly from the saddle.
+
+### Fixed
+- **With Icy's Better Horses on Forge (Minecraft 1.20.1) and NeoForge (Minecraft 1.21.1):** this mod didn't notice that Icy's was installed. Now it does, as on Fabric:
+  - Driving a cart or wagon, you sit on its bench instead of between the bench and your horse.
+  - The **Riding** choice is in the settings, on the Compatibility tab: whose riding horses use. With the default, Horsing Around, Icy's own gaits and auto-ride step aside, and each breed's traits count while you ride.
+  - On Forge, the rest of what this mod does for Icy's carts and breeds on Fabric is switched on too.
+- **With Spatial GUI:** opening your inventory or your horse's from the saddle now moves the camera to frame the screen, and eases it back when you close it. Before, the camera snapped in first person and didn't move at all in third person.
+
 ## 0.8.0
 
 Horsing Around now runs on Forge for every Minecraft version from 1.20.1 to 26.3, and adds freelook: a key that lets you look around without turning your horse. It also works with Epic Fight and Leawind's Third Person, and carts from Icy's Better Horses ride properly on Minecraft 1.20.1 and 1.21.1.
