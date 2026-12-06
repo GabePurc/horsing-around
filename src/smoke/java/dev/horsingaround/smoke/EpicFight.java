@@ -38,6 +38,27 @@ final class EpicFight {
 		}
 	}
 
+	/** Whether Epic Fight drew the rider last drawn itself, in place of the game. */
+	static boolean tookOver() {
+		//? if >=1.21.2 {
+		return false;
+		//?} else
+		/*return dev.horsingaround.client.compat.EpicFightRider.tookOver;*/
+	}
+
+	/** The animation Epic Fight has the player in (its base layer's). */
+	static String playing(final LocalPlayer player) {
+		try {
+			final Object patch = patch(player);
+			final Object animator = patch.getClass().getMethod("getClientAnimator").invoke(patch);
+			final Class<?> accessor = Class.forName("yesman.epicfight.api.asset.AssetAccessor");
+			final Object layer = animator.getClass().getMethod("getPlayerFor", accessor).invoke(animator, (Object) null);
+			return String.valueOf(accessor.getMethod("get").invoke(layer.getClass().getMethod("getAnimation").invoke(layer)));
+		} catch (final ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	/** Its attack key (the left mouse button, as vanilla's). */
 	static KeyMapping attackKey() {
 		try {

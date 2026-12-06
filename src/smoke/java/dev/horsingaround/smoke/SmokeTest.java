@@ -77,9 +77,11 @@ public final class SmokeTest {
 	/**
 	 * -PepicFight (the builds Epic Fight ships for): the run with Epic Fight installed, which draws the player itself in its
 	 * own mode, the one a player starts in. =vanilla: in its other mode, where the game draws the player. =attack: with a
-	 * sword, swung at a gallop (epic-fight-attack.png).
+	 * sword, swung at a gallop (epic-fight-attack.png). =switch: instead of the ride, what the rider holds changes.
 	 */
 	private static final String EPIC_FIGHT = System.getProperty("horsingaround.smoke.epicFight");
+	/** =switch: the hotbar slots taken in turn, from an empty hand: a sword, a bow, the empty hand, an axe, the sword. */
+	private static final int[] SWITCH_SLOTS = {1, 2, 0, 3, 1};
 	/**
 	 * -Dhorsingaround.smoke.wild=seed: instead of the run on the flat, a long ride over a normal world of that seed (a
 	 * gallop with turns and jumps, wherever it leads), for the server corrections only natural ground brings out.
@@ -120,7 +122,7 @@ public final class SmokeTest {
 	private static final int TAP_TICKS = 3;
 
 	private enum Phase {
-		TITLE, LOADING, BUILD, SETTLE, STAND, WALK, GALLOP, JUMP, STOP, REAR, RIDER, ROUGH, WILD, ICY, PLAY, DISMOUNT, FENCE, LEAD, SETTINGS, FINISH
+		TITLE, LOADING, BUILD, SETTLE, STAND, WALK, GALLOP, JUMP, STOP, REAR, RIDER, ROUGH, WILD, ICY, PLAY, SWITCH, DISMOUNT, FENCE, LEAD, SETTINGS, FINISH
 	}
 
 	private static final String[] SHOTS = {
@@ -139,6 +141,8 @@ public final class SmokeTest {
 	private int exitIn = -1;
 	/** -PsmokePlay: the scene is set and the player has the game. */
 	private boolean handedOver;
+	/** With Epic Fight: ticks it drew the rider itself, in place of the game. */
+	private int tookOver;
 	private Minecraft minecraft;
 	private MinecraftServer server;
 	private Entity horse;
@@ -313,14 +317,22 @@ public final class SmokeTest {
 							this.server.execute(() -> this.server.getPlayerList().getPlayers().get(0).setItemInHand(
 								net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD)
 							));
+						} else if (EPIC_FIGHT.equals("switch")) {
+							this.server.execute(() -> {
+								final net.minecraft.world.entity.player.Inventory held = this.server.getPlayerList().getPlayers().get(0).getInventory();
+								held.setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+								held.setItem(2, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW));
+								held.setItem(3, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_AXE));
+							});
 						}
 						LOGGER.info("smoke: Epic Fight: {}", EpicFight.state(minecraft.player));
 					}
-					this.next(PLAY != null ? Phase.PLAY : ICY ? Phase.ICY : WILD == null ? Phase.STAND : Phase.WILD);
+					this.next(PLAY != null ? Phase.PLAY : "switch".equals(EPIC_FIGHT) ? Phase.SWITCH : ICY ? Phase.ICY : WILD == null ? Phase.STAND : Phase.WILD);
 				}
 			}
 			case ICY -> this.icyCart(minecraft, t);
 			case PLAY -> this.play(minecraft, t);
+			case SWITCH -> this.switchItems(minecraft, t);
 			case STAND -> {
 				if (t == 0) {
 					this.camera(minecraft, minecraft.player, CameraType.THIRD_PERSON_BACK, SIDE_FOV_STILL, false);
@@ -364,6 +376,9 @@ public final class SmokeTest {
 					this.tap(minecraft.options.keySprint, 1);
 				}
 				this.meter.sample(this.horse);
+				if ("attack".equals(EPIC_FIGHT) && t >= 40 && EpicFight.tookOver()) {
+					this.tookOver++;
+				}
 				if ("attack".equals(EPIC_FIGHT) && t >= 40 && t <= 80) {
 					// Three swings at a gallop: riding goes on through them (the gallop's speed is checked below).
 					if (t % 20 == 0) {
@@ -382,6 +397,13 @@ public final class SmokeTest {
 					this.gallopSpeed = this.meter.tail();
 					if (!WITHOUT_MOD && this.gallopSpeed < this.walkSpeed * 2.8) {
 						throw new IllegalStateException("The horse never reached a gallop: " + fmt(this.gallopSpeed) + " against " + fmt(this.walkSpeed));
+					}
+					if ("attack".equals(EPIC_FIGHT)) {
+						// (A swing is Epic Fight's own action, so its rider is the one drawn.)
+						LOGGER.info("smoke: Epic Fight drew the rider for {} ticks of three swings", this.tookOver);
+						if (this.tookOver < 15) {
+							throw new IllegalStateException("Epic Fight drew the rider for only " + this.tookOver + " ticks of three swings");
+						}
 					}
 					this.next(Phase.JUMP);
 				}
@@ -750,6 +772,32 @@ public final class SmokeTest {
 	}
 
 	/** Forward released: the horse rolls to a stop. */
+	/**
+	 * -PepicFight=switch: what the rider holds changes in the saddle. That is no action of Epic Fight's, so the rider stays
+	 * the game's to draw throughout (issue 188: Epic Fight's flashed in at every change).
+	 */
+	private void switchItems(final Minecraft minecraft, final int t) {
+		if (t == 0) {
+			this.camera(minecraft, minecraft.player, CameraType.THIRD_PERSON_BACK, SIDE_FOV_STILL, false);
+			this.sideView = true;
+		} else if (t % 40 == 20 && t / 40 < SWITCH_SLOTS.length) {
+			this.tap(minecraft.options.keyHotbarSlots[SWITCH_SLOTS[t / 40]], 1);
+		}
+		if (t >= 10 && EpicFight.tookOver()) {
+			this.tookOver++;
+			LOGGER.info("smoke: Epic Fight drew the rider {} ticks after a change: {}", (t + 20) % 40, EpicFight.playing(minecraft.player));
+		}
+		if (t == 70) {
+			this.shoot(minecraft, "epic-fight-switch.png");
+		} else if (t >= 40 * SWITCH_SLOTS.length + 20) {
+			if (this.tookOver > 0) {
+				throw new IllegalStateException("Epic Fight drew the rider for " + this.tookOver + " ticks while only what they hold changed");
+			}
+			LOGGER.info("Horsing Around smoke test passed: the game drew the rider through {} changes of what they hold", SWITCH_SLOTS.length);
+			this.exitIn = 10;
+		}
+	}
+
 	private void stop(final Minecraft minecraft, final int t) {
 		if (t == 0) {
 			minecraft.options.keyUp.setDown(false);

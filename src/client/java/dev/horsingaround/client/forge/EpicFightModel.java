@@ -4,6 +4,8 @@ import dev.horsingaround.client.compat.EpicFightRider;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.EventPriority;
 import yesman.epicfight.api.animation.types.DynamicAnimation;
+import yesman.epicfight.api.animation.types.LinkAnimation;
+import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.client.forgeevent.RenderEpicFightPlayerEvent;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 
@@ -19,11 +21,21 @@ final class EpicFightModel {
 	private static void answer(final RenderEpicFightPlayerEvent event) {
 		final PlayerPatch<?> patch = event.getPlayerPatch();
 		if (event.getShouldRender() && EpicFightRider.posed(patch.getOriginal())) {
-			// (An action, or its blend into or out of one: the game's rider comes back once Epic Fight's is sitting again.)
-			final DynamicAnimation playing = patch.getClientAnimator().getPlayerFor(null).getAnimation().get();
-			if (!playing.isMainFrameAnimation() && !playing.isLinkAnimation()) {
+			// (The game's rider comes back once Epic Fight's is sitting again.)
+			if (!action(patch.getClientAnimator().getPlayerFor(null).getAnimation().get())) {
 				event.setShouldRender(false);
 			}
 		}
+	}
+
+	// An action of Epic Fight's, or the blend into or out of one. Not the blend from one way of sitting to another, which it
+	// plays whenever what's held changes (issue 188: its model flashed in at every change).
+	private static boolean action(final DynamicAnimation playing) {
+		if (playing.isMainFrameAnimation()) {
+			return true;
+		}
+		final AssetAccessor<? extends DynamicAnimation> from = playing instanceof LinkAnimation link ? link.getFromAnimation() : null;
+		final DynamicAnimation left = from == null ? null : from.get();
+		return left != null && left.isMainFrameAnimation();
 	}
 }

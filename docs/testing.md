@@ -5,7 +5,7 @@ targets.
 
 ## Client tests (every build)
 
-`./gradlew :<version>:runClientGameTest` (`:<version>-neoforge:`, `:<version>-forge:`) runs these; all fail on server corrections ("moved wrongly")
+`./gradlew :<version>[-neoforge|-forge]:runClientGameTest` runs these; all fail on server corrections ("moved wrongly")
 and log warnings. They run on this project's harness (`src/gametest/.../harness`, from Fabric API's). Loader differences sit in `TestEnv`, `gametest/neoforge` and `gametest/forge`, version ones in conditions
 (shared ones in `Versions`; version-only mixins come from the mixin configs' plugins).
 
@@ -86,13 +86,13 @@ most players run the plain model.
 - `-PsmokeWithoutMod` (Fabric only): this mod off; corrections only warn. It fails at the course.
 - `-PsmokeWild=<seed>` (`-PsmokeWildAt=x,z` for a fixed start): a two-minute gallop over a real world, failing on any correction. Seed
   2145202720632702597 at 7,41 crosses a dip that once rubber-banded.
-- `-PsmokeCloseUp` (`=150` near the front; default 90, the side): 1920x1080 close shots every tick (`closeup-*.png`) and the
-  neck's numbers, for anything that should stay attached.
+- `-PsmokeCloseUp` (`=150` near the front; default 90, the side): 1920x1080 shots every tick (`closeup-*.png`) and the neck's
+  numbers, for anything that should stay attached.
 - Forge 1.20.1's horse is Realistic Horse Genetics' (`-PnoGenetics`: vanilla's).
 - `-Picy` (builds with `icy_mods`): rides Icy's cart (`icy-*.png`), failing unless this mod's hooks fit. Audits (not NeoForge's) load Icy's.
 - `-PsmokePlay`: no test: the scene, then the game is yours to play (`-Picy`: driving a cart).
-- `-PepicFight` (Forge 1.20.1, NeoForge 1.21.1): with Epic Fight, which draws the rider in a swing; `=vanilla` its other mode,
-  `=attack` swings at a gallop.
+- `-PepicFight` (Forge 1.20.1, NeoForge 1.21.1): Epic Fight, which draws the rider only in a swing: `=attack` swings at a
+  gallop, `=switch` changes the held item, `=vanilla` its other mode.
 
 ## Compatibility
 

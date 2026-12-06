@@ -25,6 +25,8 @@ public final class EpicFightRider {
 	//? if <1.21.2 {
 	/*public static final boolean LOADED = Platform.isModLoaded("epicfight");
 	private static boolean moved;
+	// Whether Epic Fight drew the rider last drawn, the game's drawing called off (the tests read it).
+	public static boolean tookOver;
 
 	private EpicFightRider() {
 	}
@@ -47,10 +49,11 @@ public final class EpicFightRider {
 	}
 
 	// After everyone has, whether or not the game's drawing was called off (it moves the rider itself).
-	public static void after(final PoseStack poseStack) {
+	public static void after(final PoseStack poseStack, final boolean calledOff) {
 		if (moved) {
 			poseStack.popPose();
 			moved = false;
+			tookOver = calledOff;
 		}
 	}
 	*///?}

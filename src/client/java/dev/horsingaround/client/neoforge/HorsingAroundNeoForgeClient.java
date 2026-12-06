@@ -73,7 +73,7 @@ public final class HorsingAroundNeoForgeClient {
 		//? if <1.21.2 {
 		/*if (EpicFightRider.LOADED) {
 			NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, RenderLivingEvent.Pre.class, event -> EpicFightRider.before(event.getPoseStack()));
-			NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, RenderLivingEvent.Pre.class, event -> EpicFightRider.after(event.getPoseStack()));
+			NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, RenderLivingEvent.Pre.class, event -> EpicFightRider.after(event.getPoseStack(), event.isCanceled()));
 			EpicFightModel.register();
 		}
 		*///?}
