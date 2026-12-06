@@ -1,12 +1,11 @@
 # Testing
 
-If a check enforces something wrong, fix the check and say so in the PR. When feel numbers change on purpose, update the
-targets.
+A wrong check: fix it and say so in the PR. Feel numbers changed on purpose: update the targets.
 
 ## Client tests (every build)
 
 `./gradlew :<version>[-neoforge|-forge]:runClientGameTest` runs these; all fail on server corrections ("moved wrongly")
-and log warnings. They run on this project's harness (`src/gametest/.../harness`, from Fabric API's). Loader differences sit in `TestEnv`, `gametest/neoforge` and `gametest/forge`, version ones in conditions
+and log warnings. They run on this project's harness (`gametest/harness`, from Fabric API's). Loader differences sit in `TestEnv`, `gametest/neoforge` and `gametest/forge`, version ones in conditions
 (shared ones in `Versions`; version-only mixins come from the mixin configs' plugins).
 
 - `RideFeelTest` (`ride`): every mechanic in hand-built lanes, with simulated keys.
@@ -39,7 +38,7 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 | `landings` | Jumps and drops, takeoff and landing tick by tick (`landingshots`: shots) |
 | `idle`, `unseen` | Horses no one rides: level, grass, a lead, a step's edge; moved out of view (`performance` pack) |
 | `exits`, `strafe` | Out of water onto banks; stopping after A or D alone |
-| `hands`, `icons` | Rider's arms with items; shulker boxes with Entity Model Features |
+| `hands`, `icons` | Rider's arms with items (`-Pmusket`, NeoForge 1.21.1: a musket's aim); shulker boxes with Entity Model Features |
 | `freelook` | Held, a bow shot, let go, toggled (also in `cuts`) |
 | `rear` | A ridden horse rears; on a pack's model the seat stays on the measured saddle (also in `core`) |
 | `leads` | Leads on the drawn horse and rider, in both views (also in `steps`) |
@@ -66,7 +65,7 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 - `-Ptests=gallery`: clean store screenshots.
 - `-Ptests=perf`: load, not pass/fail: horses of every kind in a pen, a gallop round them for 90 s; server tick time, frame rate and
   plan times in `horsingaround-perf-report.txt`.
-- `-Pprofile`, on any run: a Java Flight Recording, `horsingaround-profile.jfr` in the run folder.
+- `-Pprofile`, any run: a Java Flight Recording (`horsingaround-profile.jfr`, run folder).
 - `-Ptests=store`: films the README's clips and stills in a generated world (`StoreMediaTest`, `FilmCamera`; `-Pscenario=gaits,river`
   for some), with ATMOSPHERICS for the sky. `scripts/store-media.sh` turns them into `docs/media/`, as MP4 and animated WebP. Every
   client test run clears `build/run/clientGameTest`, so encode before the next run. Stills may use shaders; the user wants clips
@@ -84,13 +83,13 @@ most players run the plain model.
 
 - `-PsmokeNoPack`: no Fresh Animations. `-PsmokePlain`: no EMF, ETF or pack.
 - `-PsmokeWithoutMod` (Fabric only): this mod off; corrections only warn. It fails at the course.
-- `-PsmokeWild=<seed>` (`-PsmokeWildAt=x,z` for a fixed start): a two-minute gallop over a real world, failing on any correction. Seed
+- `-PsmokeWild=<seed>` (`-PsmokeWildAt=x,z`: a fixed start): a two-minute gallop over a real world, failing on any correction. Seed
   2145202720632702597 at 7,41 crosses a dip that once rubber-banded.
 - `-PsmokeCloseUp` (`=150` near the front; default 90, the side): 1920x1080 shots every tick (`closeup-*.png`) and the neck's
   numbers, for anything that should stay attached.
 - Forge 1.20.1's horse is Realistic Horse Genetics' (`-PnoGenetics`: vanilla's).
 - `-Picy` (builds with `icy_mods`): rides Icy's cart (`icy-*.png`), failing unless this mod's hooks fit. Audits (not NeoForge's) load Icy's.
-- `-PsmokePlay`: no test: the scene, then the game is yours to play (`-Picy`: driving a cart).
+- `-PsmokePlay`: no test: the scene, then the game is yours (`-Picy`: driving a cart; `-Pmusket`: armed).
 - `-PepicFight` (Forge 1.20.1, NeoForge 1.21.1): Epic Fight, which draws the rider only in a swing: `=attack` swings at a
   gallop, `=switch` changes the held item, `=vanilla` its other mode.
 
@@ -107,7 +106,7 @@ The `icys` pack rides an American Paint (`TestHorse`) through the horse tests, w
 this mod's riding; while working on carts, `-PcompatSections=` runs only some of it (names in `runTest`).
 
 The `realcamera` pack rides first person over steps in each of Real Camera's modes (`RealCameraTest`). Leawind's Third Person
-stops at 26.2: `-Pleawind -Ptests=thirdperson` on Fabric 1.20.1, 1.21.1 or 26.2.
+stops at 26.2: `-Pleawind -Ptests=thirdperson` (Fabric 1.20.1, 1.21.1, 26.2).
 The `spatialgui` pack opens screens from the saddle (`SpatialGuiTest`, on the real clock Spatial GUI eases by); before 26.3,
 `-PspatialGui -Ptests=spatialgui`.
 

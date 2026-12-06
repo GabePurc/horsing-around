@@ -148,6 +148,10 @@ dependencies {
 	if (project.hasProperty("spatialGui") && project.hasProperty("spatial_gui_mods")) {
 		project.spatial_gui_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
 	}
+	// -Pmusket: ewewukek's Musket Mod and the Cloth Config it needs (musket_mods), for a rider's aim (-Ptests=ride -Psections=hands).
+	if (project.hasProperty("musket") && project.hasProperty("musket_mods")) {
+		project.musket_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
+	}
 
 	if (forge) {
 		// Optional integration: Realistic Horse Genetics' horses ride, and its model gets the ride's legs (ride/Genetics).

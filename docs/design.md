@@ -85,7 +85,7 @@ it with them before reversing it. "Now" and any number describe one way of doing
   a canter, a half seat at a gallop, not a hump.
 - Tools and weapons are held low and ready in the main hand, the other on the reins; swings start and end there.
 - The bow is drawn like an archer's (side-on, bow arm to the target, string hand to the cheek); crossbow square to the
-  aim; first person and on foot left to vanilla.
+  aim, spyglass at the eye; first person and on foot left to vanilla.
 - Leaves at the face: the rider leans back from the push and puts a hand up.
 
 ## World

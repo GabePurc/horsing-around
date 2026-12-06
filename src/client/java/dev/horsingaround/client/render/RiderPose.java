@@ -108,9 +108,17 @@ public final class RiderPose {
 		final boolean whack = swingType == SwingAnimationType.WHACK;
 		if (!stab) {
 			final float swingYaw = whack ? swingYaw(state, swingArm) : 0.0F;
-			shoulders(model, state, twist + swingYaw);
-			model.rightArm.yRot += twist;
-			model.leftArm.yRot += twist;
+			// An arm the game points along the head's aim is there already: the torso's turn on top carried it past the aim.
+			// Both arms so (a gun from ewewukek's Musket Mod, which poses them as two spyglasses) are a loaded crossbow's hold.
+			final boolean rightAims = aims(rightPose);
+			final boolean leftAims = aims(leftPose);
+			shoulders(model, state, rightAims && leftAims ? Mth.clamp(model.head.yRot, -BOW_TWIST_MAX, BOW_TWIST_MAX) : twist + swingYaw);
+			if (!rightAims) {
+				model.rightArm.yRot += twist;
+			}
+			if (!leftAims) {
+				model.leftArm.yRot += twist;
+			}
 			arm(model, state, HumanoidArm.RIGHT, usingArm, whack && swingArm == HumanoidArm.RIGHT, swingYaw, twist, handBob);
 			arm(model, state, HumanoidArm.LEFT, usingArm, whack && swingArm == HumanoidArm.LEFT, swingYaw, twist, handBob);
 		} else {
@@ -190,6 +198,11 @@ public final class RiderPose {
 			part.zRot = 0.0F;
 		}
 		return true;
+	}
+
+	/** A pose the game turns with the head, not with the torso: a spyglass at the eye, a horn at the mouth. */
+	private static boolean aims(final HumanoidModel.ArmPose pose) {
+		return pose == HumanoidModel.ArmPose.SPYGLASS || pose == HumanoidModel.ArmPose.TOOT_HORN;
 	}
 
 	/** A tool or a weapon (a sword, an axe, a pickaxe, a mace, a trident, a spear, a bow...), held out ready off the reins. */

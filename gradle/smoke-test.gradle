@@ -51,6 +51,9 @@ if (project.hasProperty("epicFight") && project.hasProperty("epic_fight_version"
 if (project.hasProperty("icy") && project.hasProperty("icy_mods")) {
 	gameProps['horsingaround.smoke.icy'] = 'true'
 }
+if (project.hasProperty("musket") && project.hasProperty("musket_mods")) {
+	gameProps['horsingaround.smoke.musket'] = 'true'
+}
 if (play) {
 	gameProps['horsingaround.smoke.play'] = played ? 'true' : 'check'
 }

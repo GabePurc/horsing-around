@@ -80,8 +80,13 @@ public final class SmokeTest {
 	 * sword, swung at a gallop (epic-fight-attack.png). =switch: instead of the ride, what the rider holds changes.
 	 */
 	private static final String EPIC_FIGHT = System.getProperty("horsingaround.smoke.epicFight");
-	/** =switch: the hotbar slots taken in turn, from an empty hand: a sword, a bow, the empty hand, an axe, the sword. */
+	/** =switch (and a played game): the hotbar slots taken in turn, from an empty hand: a sword, a bow, the empty hand, an axe, the sword. */
 	private static final int[] SWITCH_SLOTS = {1, 2, 0, 3, 1};
+	/**
+	 * -Pmusket (NeoForge 1.21.1): with ewewukek's Musket Mod, the rider holding a loaded musket, pistols and cartridges at
+	 * hand. For -PsmokePlay: the aim itself is the client tests' (-Ptests=ride -Psections=hands).
+	 */
+	private static final boolean MUSKET = Boolean.getBoolean("horsingaround.smoke.musket");
 	/**
 	 * -Dhorsingaround.smoke.wild=seed: instead of the run on the flat, a long ride over a normal world of that seed (a
 	 * gallop with turns and jumps, wherever it leads), for the server corrections only natural ground brings out.
@@ -317,7 +322,7 @@ public final class SmokeTest {
 							this.server.execute(() -> this.server.getPlayerList().getPlayers().get(0).setItemInHand(
 								net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD)
 							));
-						} else if (EPIC_FIGHT.equals("switch")) {
+						} else if (EPIC_FIGHT.equals("switch") || PLAY != null) {
 							this.server.execute(() -> {
 								final net.minecraft.world.entity.player.Inventory held = this.server.getPlayerList().getPlayers().get(0).getInventory();
 								held.setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
@@ -326,6 +331,13 @@ public final class SmokeTest {
 							});
 						}
 						LOGGER.info("smoke: Epic Fight: {}", EpicFight.state(minecraft.player));
+					}
+					if (MUSKET) {
+						this.server.execute(() -> {
+							for (final String items : new String[] {"musket[musketmod:loaded=true]", "pistol[musketmod:loaded=true]", "cartridge 32"}) {
+								this.server.getCommands().performPrefixedCommand(this.server.createCommandSourceStack().withSuppressedOutput(), "give @p musketmod:" + items);
+							}
+						});
 					}
 					this.next(PLAY != null ? Phase.PLAY : "switch".equals(EPIC_FIGHT) ? Phase.SWITCH : ICY ? Phase.ICY : WILD == null ? Phase.STAND : Phase.WILD);
 				}
@@ -757,6 +769,9 @@ public final class SmokeTest {
 	private void play(final Minecraft minecraft, final int t) {
 		if (t == 0 && ICY) {
 			this.job(Scene::hitchCart);
+		}
+		if (t == 0 && (ICY || MUSKET || EPIC_FIGHT != null)) {
+			// (Played for how the rider, or what is behind them, looks.)
 			minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		} else if (t == 40) {
 			if (ICY) {
