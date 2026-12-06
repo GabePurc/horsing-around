@@ -61,8 +61,13 @@ public abstract class AbstractHorseMixin extends Animal implements RideStateHold
 	@Shadow
 	protected boolean allowStandSliding;
 
+	/**
+	 * Made when first asked for, not with the horse: another mod's horse can ask for its step height, and so for this, from the
+	 * mob's constructor, before this class's own fields are set (issue 189: MineColonies' cavalry horse, making its navigator).
+	 * Always read through {@link #horsingaround$ride()}.
+	 */
 	@Unique
-	private final RideState horsingaround$ride = new RideState();
+	private @Nullable RideState horsingaround$ride;
 	@Unique
 	private boolean horsingaround$managed;
 	@Unique
@@ -88,7 +93,12 @@ public abstract class AbstractHorseMixin extends Animal implements RideStateHold
 
 	@Override
 	public RideState horsingaround$ride() {
-		return this.horsingaround$ride;
+		RideState ride = this.horsingaround$ride;
+		if (ride == null) {
+			ride = new RideState();
+			this.horsingaround$ride = ride;
+		}
+		return ride;
 	}
 
 	@Override
@@ -124,7 +134,7 @@ public abstract class AbstractHorseMixin extends Animal implements RideStateHold
 		if (!this.horsingaround$managed() || !this.isLocalInstanceAuthoritative()) {
 			return vanilla;
 		}
-		final RideState s = this.horsingaround$ride;
+		final RideState s = this.horsingaround$ride();
 		final RiderBridge bridge = HorsingAround.bridge;
 		RideController.tick(
 			(AbstractHorse) (Object) this, s, bridge.input(controller), bridge.lookYaw(controller), bridge.forwardPresses(), bridge.spurPresses(),
@@ -159,14 +169,14 @@ public abstract class AbstractHorseMixin extends Animal implements RideStateHold
 		if (!(controller instanceof Player) || !this.horsingaround$managed()) {
 			return original.call(controller);
 		}
-		return this.isLocalInstanceAuthoritative() ? new Vec2(0.0F, this.horsingaround$ride.heading()) : new Vec2(this.getXRot(), this.getYRot());
+		return this.isLocalInstanceAuthoritative() ? new Vec2(0.0F, this.horsingaround$ride().heading()) : new Vec2(this.getXRot(), this.getYRot());
 	}
 
 	/** The head and neck lead into a turn before the body follows. */
 	@Inject(method = "tickRidden", at = @At("TAIL"))
 	private void horsingaround$headLead(final Player controller, final Vec3 riddenInput, final CallbackInfo ci) {
 		if (this.horsingaround$managed() && this.isLocalInstanceAuthoritative()) {
-			this.yHeadRot = this.getYRot() + this.horsingaround$ride.headLead();
+			this.yHeadRot = this.getYRot() + this.horsingaround$ride().headLead();
 		}
 	}
 
@@ -189,7 +199,7 @@ public abstract class AbstractHorseMixin extends Animal implements RideStateHold
 		}
 		double x = movement.x;
 		double z = movement.z;
-		final RideState s = this.horsingaround$ride;
+		final RideState s = this.horsingaround$ride();
 		if (s.hurdleForward > 0.0F) {
 			// Over a hurdle: as fast as clears it (the push of this tick's move comes on top).
 			final float yaw = s.hurdleYaw * Mth.DEG_TO_RAD;
@@ -209,7 +219,7 @@ public abstract class AbstractHorseMixin extends Animal implements RideStateHold
 		this.setDeltaMovement(x, Math.max(Math.max(power, RideTuning.JUMP_MIN_VELOCITY), s.jumpLift), z);
 		s.jumpLift = 0.0F;
 		this.setOnGround(false);
-		this.horsingaround$ride.jumpedOff = true;
+		this.horsingaround$ride().jumpedOff = true;
 		//? if >=1.21.11 {
 		this.needsSync = true;
 		//?} else
@@ -242,7 +252,7 @@ public abstract class AbstractHorseMixin extends Animal implements RideStateHold
 
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void horsingaround$tick(final CallbackInfo ci) {
-		final RideState s = this.horsingaround$ride;
+		final RideState s = this.horsingaround$ride();
 		final boolean managed = this.horsingaround$managed();
 		final boolean narrow = managed && this.getControllingPassenger() instanceof Player;
 		// Left in a gap only the narrowed box threads, widened it would be in the walls: it keeps that box until it is out.
