@@ -110,7 +110,7 @@ def compatTests = project.findProperty("compatTests")
 // the tests' own stats, and none of its abilities changes how it rides. MountsTest checks the breeds' traits.)
 def compatPackTests = [horses: "ride,mounts", icys: "ride,terrain,mounts,server,icy", realcamera: "realcamera,mounts,server,ride", spatialgui: "spatialgui,mounts,server,ride"]
 def compatPackHorse = [icys: "icys-better-horses:american_paint_horse"]
-def compatPlayScene = [icys: "cart"]
+def compatPlayScene = [icys: "cart", spatialgui: "saddled"]
 // (Most packs run the ride test's core and cuts sections; Icy's runs every section, its breed standing in for the horse.)
 def compatPackSections = [icys: "", performance: "core,cuts,unseen"]
 def compatSections = project.findProperty("compatSections")

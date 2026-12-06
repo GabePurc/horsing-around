@@ -99,6 +99,11 @@ public final class SmokeTest {
 	 * (screenshots/closeup-*.png; the head is off centre, crop to it) and the neck's numbers in the log.
 	 */
 	private static final String CLOSE_UP = System.getProperty("horsingaround.smoke.closeUp");
+	/**
+	 * -PsmokePlay: the scene and no test, to play a build by hand. Once the player is in the saddle (with -Picy, driving a
+	 * cart hitched behind the horse) the game is theirs. =check: a screenshot from there (play-check.png), then the game quits.
+	 */
+	private static final String PLAY = System.getProperty("horsingaround.smoke.play");
 	private static final float SIDE_TURN = CLOSE_UP == null || CLOSE_UP.isEmpty() ? 90.0F : Float.parseFloat(CLOSE_UP);
 	private static final int CLOSE_UP_FOV = 50;
 
@@ -115,7 +120,7 @@ public final class SmokeTest {
 	private static final int TAP_TICKS = 3;
 
 	private enum Phase {
-		TITLE, LOADING, BUILD, SETTLE, STAND, WALK, GALLOP, JUMP, STOP, REAR, RIDER, ROUGH, WILD, ICY, DISMOUNT, FENCE, LEAD, SETTINGS, FINISH
+		TITLE, LOADING, BUILD, SETTLE, STAND, WALK, GALLOP, JUMP, STOP, REAR, RIDER, ROUGH, WILD, ICY, PLAY, DISMOUNT, FENCE, LEAD, SETTINGS, FINISH
 	}
 
 	private static final String[] SHOTS = {
@@ -132,6 +137,8 @@ public final class SmokeTest {
 	private int total;
 	/** Counts down to quitting once the run is over (leaves the screenshots time to be written). */
 	private int exitIn = -1;
+	/** -PsmokePlay: the scene is set and the player has the game. */
+	private boolean handedOver;
 	private Minecraft minecraft;
 	private MinecraftServer server;
 	private Entity horse;
@@ -222,6 +229,9 @@ public final class SmokeTest {
 			}
 			return;
 		}
+		if (this.handedOver) {
+			return;
+		}
 		try {
 			if (++this.total > MAX_TICKS) {
 				throw new IllegalStateException("Timed out in phase " + this.phase);
@@ -306,10 +316,11 @@ public final class SmokeTest {
 						}
 						LOGGER.info("smoke: Epic Fight: {}", EpicFight.state(minecraft.player));
 					}
-					this.next(ICY ? Phase.ICY : WILD == null ? Phase.STAND : Phase.WILD);
+					this.next(PLAY != null ? Phase.PLAY : ICY ? Phase.ICY : WILD == null ? Phase.STAND : Phase.WILD);
 				}
 			}
 			case ICY -> this.icyCart(minecraft, t);
+			case PLAY -> this.play(minecraft, t);
 			case STAND -> {
 				if (t == 0) {
 					this.camera(minecraft, minecraft.player, CameraType.THIRD_PERSON_BACK, SIDE_FOV_STILL, false);
@@ -645,18 +656,7 @@ public final class SmokeTest {
 			this.camera(minecraft, minecraft.player, CameraType.THIRD_PERSON_BACK, SIDE_FOV_STILL, false);
 			this.sideView = true;
 		} else if (t == 40) {
-			// (Issue 179: on Forge, where Icy's mod id is icys_better_horses, this mod didn't see it nor hook its cart, and seated
-			// the rider on the saddle, ahead of the bench.)
-			if (!dev.horsingaround.ride.IcyCompat.LOADED) {
-				throw new IllegalStateException("This mod doesn't see Icy's Better Horses installed");
-			}
-			if (!this.jobFinished() || Float.isNaN(cartYaw)) {
-				throw new IllegalStateException("No cart of Icy's is hitched behind the horse");
-			}
-			if (cart == null) {
-				throw new IllegalStateException("This mod's hooks on Icy's cart don't fit: the cart and its rider are where Icy's mod has them");
-			}
-			LOGGER.info("smoke: Icy's cart is hitched, and this mod's cart hooks fit");
+			this.cartHitched();
 			this.shoot(minecraft, ICY_SHOTS[0]);
 			minecraft.player.setYRot(150.0F);
 		} else if (t == 70) {
@@ -711,6 +711,41 @@ public final class SmokeTest {
 		}
 		if (t == 200) {
 			this.icyModelRidden = System.nanoTime() - ((RideStateHolder) this.horse).horsingaround$ride().animatedAt < 1_000_000_000L;
+		}
+	}
+
+	/**
+	 * Issue 179: on Forge, where Icy's mod id is icys_better_horses, this mod didn't see it nor hook its cart, and seated the
+	 * rider on the saddle, ahead of the bench.
+	 */
+	private void cartHitched() {
+		if (!dev.horsingaround.ride.IcyCompat.LOADED) {
+			throw new IllegalStateException("This mod doesn't see Icy's Better Horses installed");
+		}
+		if (!this.jobFinished() || Float.isNaN(dev.horsingaround.ride.IcyCompat.riddenCartYaw(this.horse, 1.0F))) {
+			throw new IllegalStateException("No cart of Icy's is hitched behind the horse");
+		}
+		if (dev.horsingaround.ride.IcyCompat.cartLean(this.horse) == null) {
+			throw new IllegalStateException("This mod's hooks on Icy's cart don't fit: the cart and its rider are where Icy's mod has them");
+		}
+		LOGGER.info("smoke: Icy's cart is hitched, and this mod's cart hooks fit");
+	}
+
+	/** -PsmokePlay: with -Picy the cart is hitched, seen from behind; then the keys and the view are the player's. */
+	private void play(final Minecraft minecraft, final int t) {
+		if (t == 0 && ICY) {
+			this.job(Scene::hitchCart);
+			minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		} else if (t == 40) {
+			if (ICY) {
+				this.cartHitched();
+			}
+			LOGGER.info("smoke: the scene is set, and the game is the player's");
+			if (PLAY.equals("check")) {
+				this.shoot(minecraft, "play-check.png");
+				this.exitIn = 30;
+			}
+			this.handedOver = true;
 		}
 	}
 

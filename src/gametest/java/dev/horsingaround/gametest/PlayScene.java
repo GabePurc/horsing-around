@@ -41,8 +41,11 @@ public final class PlayScene implements ClientModInitializer {
 	private static final int START_Z = 1452;
 	private static final float START_YAW = 180.0F;
 
-	/** A scene: the breed to ride, and what it pulls. */
-	private record Scene(String breed, boolean cart) {
+	/** A scene: the horse to ride, the saddle it wears, and whether it pulls one of Icy's carts. */
+	private record Scene(String horse, String saddle, boolean cart) {
+		static Scene icy(final String breed, final boolean cart) {
+			return new Scene(ICY + breed, ICY + "upgraded_saddle", cart);
+		}
 	}
 
 	private enum Step {
@@ -57,9 +60,11 @@ public final class PlayScene implements ClientModInitializer {
 	public void onInitializeClient() {
 		final String name = System.getProperty("horsingaround.play", "");
 		this.scene = switch (name) {
-			case "cart" -> new Scene("american_paint_horse", true);
-			case "wagon" -> new Scene("belgian_horse", true);
-			case "horse" -> new Scene("american_paint_horse", false);
+			case "cart" -> Scene.icy("american_paint_horse", true);
+			case "wagon" -> Scene.icy("belgian_horse", true);
+			case "horse" -> Scene.icy("american_paint_horse", false);
+			// (The game's own horse, for a pack without Icy's Better Horses.)
+			case "saddled" -> new Scene("minecraft:horse", "minecraft:saddle", false);
 			default -> null;
 		};
 		if (this.scene != null) {
@@ -138,7 +143,14 @@ public final class PlayScene implements ClientModInitializer {
 		player.teleportTo(near.getX() + 0.5, y + 1.0, near.getZ() + 0.5);
 		command(server, "time set noon");
 		command(server, "gamerule advance_time false");
-		command(server, String.format(Locale.ROOT, "summon %s%s %d.5 %d %d.5 {Rotation:[180f,0f],NoAI:1b,equipment:{saddle:{id:\"%supgraded_saddle\",count:1}},Tags:[\"%s\"]}", ICY, this.scene.breed, near.getX(), y, near.getZ(), ICY, TAG));
+		// (The game's own horse: within reach of the saddle, screens to open from it.)
+		final String[] blocks = {"chest", "crafting_table"};
+		for (int i = 0; i < blocks.length && !this.scene.horse.startsWith(ICY); i++) {
+			final BlockPos beside = near.offset(2, 0, -i);
+			final int top = level.getChunkAt(beside).getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, beside.getX() & 15, beside.getZ() & 15) + 1;
+			command(server, String.format(Locale.ROOT, "setblock %d %d %d minecraft:%s", beside.getX(), top, beside.getZ(), blocks[i]));
+		}
+		command(server, String.format(Locale.ROOT, "summon %s %d.5 %d %d.5 {Rotation:[180f,0f],NoAI:1b,equipment:{saddle:{id:\"%s\",count:1}},Tags:[\"%s\"]}", this.scene.horse, near.getX(), y, near.getZ(), this.scene.saddle, TAG));
 	}
 
 	/** On the server's thread: the horse is the player's, and in its gear. */

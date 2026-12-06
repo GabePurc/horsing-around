@@ -77,9 +77,9 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 
 ## Smoke test (every version)
 
-`./gradlew :<version>:runSmoke` (`src/smoke`; plain `runSmoke` runs each in turn). A flat world, a saddled horse
+`./gradlew :<version>[-neoforge|-forge]:runSmoke` (`src/smoke`; plain `runSmoke`: each in turn). A flat world, a saddled horse
 through a stand, walk, gallop, jump and stop, then a rough course. It fails unless the log reports a pass, nothing names this mod in an
-error, and the server corrected no move. Screenshots: `build/run/smoke/<version>/screenshots/`. Look at them with and without the pack:
+error, and the server corrected no move. Screenshots: `build/run/smoke/<node>/screenshots/`. Look at them with and without the pack:
 most players run the plain model.
 
 - `-PsmokeNoPack`: no Fresh Animations. `-PsmokePlain`: no EMF, ETF or pack.
@@ -88,9 +88,9 @@ most players run the plain model.
   2145202720632702597 at 7,41 crosses a dip that once rubber-banded.
 - `-PsmokeCloseUp` (`=150` near the front; default 90, the side): 1920x1080 close shots every tick (`closeup-*.png`) and the
   neck's numbers, for anything that should stay attached.
-- NeoForge and Forge: `:<version>-neoforge:runSmoke` or `-forge:`, results under the node's name. Forge 1.20.1's horse is one of
-  Realistic Horse Genetics' (`-PnoGenetics` for vanilla's).
+- Forge 1.20.1's horse is Realistic Horse Genetics' (`-PnoGenetics`: vanilla's).
 - `-Picy` (builds with `icy_mods`): rides Icy's cart (`icy-*.png`), failing unless this mod's hooks fit. Audits (not NeoForge's) load Icy's.
+- `-PsmokePlay`: no test: the scene, then the game is yours to play (`-Picy`: driving a cart).
 - `-PepicFight` (Forge 1.20.1, NeoForge 1.21.1): with Epic Fight, which draws the rider in a swing; `=vanilla` its other mode,
   `=attack` swings at a gallop.
 
@@ -99,8 +99,8 @@ most players run the plain model.
 `./gradlew runCompat --continue` (26.3) runs tests in a production game per pack of popular mods (`compatPacks` in
 `gradle/compat.gradle`). Results: `build/run/compat/<pack>/`.
 Add a pack mod when a popular one appears. `-PcompatSections`, `-PcompatTests` change what runs. Play with a pack: `./gradlew playCompat<Pack>`,
-with worlds kept in `build/run/play/<pack>/`. Icy's boots onto a tamed horse pulling a cart (`PlayScene`;
-`-Pscene=wagon`, `horse`, or `none` to play normally; `-PsceneCheck=1` takes a screenshot there and quits).
+with worlds kept in `build/run/play/<pack>/`. Icy's boots onto a horse pulling a cart, Spatial GUI onto
+a saddled one (`PlayScene`; `-Pscene=wagon`, `horse`, `saddled`, or `none` to play normally; `-PsceneCheck=1` shoots and quits).
 
 The `icys` pack rides an American Paint (`TestHorse`) through the horse tests, which must pass as on a vanilla horse;
 `MountsTest` also checks a Friesian under both riding styles and the breeds' traits. `IcyFeaturesTest` (`-PcompatTests=icy`) rides Icy's gear on
