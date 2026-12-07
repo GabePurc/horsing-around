@@ -146,8 +146,8 @@ public final class SmokeTest {
 	private int exitIn = -1;
 	/** -PsmokePlay: the scene is set and the player has the game. */
 	private boolean handedOver;
-	/** With Epic Fight: ticks it drew the rider itself, in place of the game. */
-	private int tookOver;
+	/** With Epic Fight: ticks the rider was drawn by the wrong one of the two, Epic Fight (in its own mode) and the game (in its other). */
+	private int wrongModel;
 	private Minecraft minecraft;
 	private MinecraftServer server;
 	private Entity horse;
@@ -388,8 +388,8 @@ public final class SmokeTest {
 					this.tap(minecraft.options.keySprint, 1);
 				}
 				this.meter.sample(this.horse);
-				if ("attack".equals(EPIC_FIGHT) && t >= 40 && EpicFight.tookOver()) {
-					this.tookOver++;
+				if (EPIC_FIGHT != null && t >= 40 && EpicFight.tookOver() == EPIC_FIGHT.equals("vanilla")) {
+					this.wrongModel++;
 				}
 				if ("attack".equals(EPIC_FIGHT) && t >= 40 && t <= 80) {
 					// Three swings at a gallop: riding goes on through them (the gallop's speed is checked below).
@@ -410,11 +410,12 @@ public final class SmokeTest {
 					if (!WITHOUT_MOD && this.gallopSpeed < this.walkSpeed * 2.8) {
 						throw new IllegalStateException("The horse never reached a gallop: " + fmt(this.gallopSpeed) + " against " + fmt(this.walkSpeed));
 					}
-					if ("attack".equals(EPIC_FIGHT)) {
-						// (A swing is Epic Fight's own action, so its rider is the one drawn.)
-						LOGGER.info("smoke: Epic Fight drew the rider for {} ticks of three swings", this.tookOver);
-						if (this.tookOver < 15) {
-							throw new IllegalStateException("Epic Fight drew the rider for only " + this.tookOver + " ticks of three swings");
+					if (EPIC_FIGHT != null) {
+						// (One model for the whole gallop, swings and all: Epic Fight's in its own mode, the game's in its other.)
+						final String drawn = EPIC_FIGHT.equals("vanilla") ? "Epic Fight" : "the game";
+						LOGGER.info("smoke: {} drew the rider for {} of {} ticks of the gallop", drawn, this.wrongModel, t - 39);
+						if (this.wrongModel > 0) {
+							throw new IllegalStateException("For " + this.wrongModel + " ticks of the gallop " + drawn + " drew the rider");
 						}
 					}
 					this.next(Phase.JUMP);
@@ -788,8 +789,8 @@ public final class SmokeTest {
 
 	/** Forward released: the horse rolls to a stop. */
 	/**
-	 * -PepicFight=switch: what the rider holds changes in the saddle. That is no action of Epic Fight's, so the rider stays
-	 * the game's to draw throughout (issue 188: Epic Fight's flashed in at every change).
+	 * -PepicFight=switch: what the rider holds changes in the saddle. The rider stays Epic Fight's to draw throughout (issue
+	 * 188: its model and the game's took turns at every change).
 	 */
 	private void switchItems(final Minecraft minecraft, final int t) {
 		if (t == 0) {
@@ -798,17 +799,17 @@ public final class SmokeTest {
 		} else if (t % 40 == 20 && t / 40 < SWITCH_SLOTS.length) {
 			this.tap(minecraft.options.keyHotbarSlots[SWITCH_SLOTS[t / 40]], 1);
 		}
-		if (t >= 10 && EpicFight.tookOver()) {
-			this.tookOver++;
-			LOGGER.info("smoke: Epic Fight drew the rider {} ticks after a change: {}", (t + 20) % 40, EpicFight.playing(minecraft.player));
+		if (t >= 10 && !EpicFight.tookOver()) {
+			this.wrongModel++;
+			LOGGER.info("smoke: the game drew the rider {} ticks after a change: {}", (t + 20) % 40, EpicFight.playing(minecraft.player));
 		}
 		if (t == 70) {
 			this.shoot(minecraft, "epic-fight-switch.png");
 		} else if (t >= 40 * SWITCH_SLOTS.length + 20) {
-			if (this.tookOver > 0) {
-				throw new IllegalStateException("Epic Fight drew the rider for " + this.tookOver + " ticks while only what they hold changed");
+			if (this.wrongModel > 0) {
+				throw new IllegalStateException("The game drew the rider for " + this.wrongModel + " ticks while what they hold changed");
 			}
-			LOGGER.info("Horsing Around smoke test passed: the game drew the rider through {} changes of what they hold", SWITCH_SLOTS.length);
+			LOGGER.info("Horsing Around smoke test passed: Epic Fight drew the rider through {} changes of what they hold", SWITCH_SLOTS.length);
 			this.exitIn = 10;
 		}
 	}

@@ -17,9 +17,10 @@ import net.minecraft.world.entity.Entity;
  * it in a jump. The rider's move is put on the event's pose instead while the event is handled, so Epic Fight's model sits
  * on the saddle and leans as the rider does.
  *
- * <p>Its limbs are Epic Fight's own, so a rider is left to the game's drawing (reins, stirrups, the bow) whenever Epic Fight
- * has no action of its own playing, a swing or a hit: the loaders' {@code EpicFightModel} answer its question, as Epic
- * Fight itself does for the Player Animator mod.
+ * <p>Its limbs are Epic Fight's own, in its own sitting pose: none of this mod's reins, stirrups or bow. The rider is its to
+ * draw all the same, for as long as the player is in its mode (user, 2026-12-06; issue 188): left to the game between Epic
+ * Fight's actions, the rider changed from one model to the other at every swing. In its other mode the game draws the rider,
+ * posed by this mod.
  */
 public final class EpicFightRider {
 	//? if <1.21.2 {
