@@ -1685,6 +1685,31 @@ public final class RideFeelTest implements ClientGameTest {
 		input.releaseKey(o -> o.keyRight);
 		ticksUntilStopped(ctx, 60);
 
+		section("A or D alone, locked into riding on by a double tap of W: across the view, still locked");
+		lane(ctx, input, world, 1480.5, -60, "across_locked_test");
+		input.pressKey(o -> o.keyUp);
+		ctx.waitTicks(3);
+		input.pressKey(o -> o.keyUp);
+		ctx.waitTicks(40);
+		check("locked, it trots on along the view with no keys held (deg off it)", Math.abs(Mth.wrapDegrees(sample(ctx).horseYaw - sample(ctx).playerYaw)), 0.0, 5.0);
+		input.holdKey(o -> o.keyRight);
+		ctx.waitTicks(60);
+		check("D alone: horse rides 90 deg right of the view (deg)", Mth.wrapDegrees(sample(ctx).horseYaw - sample(ctx).playerYaw), 85.0, 95.0);
+		check("...still locked, still trotting", runLocked(ctx) && sample(ctx).gait == RideTuning.TROT);
+		input.holdKey(o -> o.keyUp);
+		ctx.waitTicks(40);
+		check("W+D: 45 deg right of the view (deg)", Mth.wrapDegrees(sample(ctx).horseYaw - sample(ctx).playerYaw), 40.0, 50.0);
+		input.releaseKey(o -> o.keyUp);
+		input.releaseKey(o -> o.keyRight);
+		ctx.waitTicks(40);
+		check("no keys: rides on along the view (deg off it)", Math.abs(Mth.wrapDegrees(sample(ctx).horseYaw - sample(ctx).playerYaw)), 0.0, 5.0);
+		check("...at a trot, still locked", runLocked(ctx) && sample(ctx).gait == RideTuning.TROT);
+		input.pressKey(o -> o.keyDown);
+		check("S unlocks", !runLocked(ctx));
+		ticksUntilStopped(ctx, 80);
+		// (Or the next section's first W would make a double tap with the last one.)
+		ctx.waitTicks(10);
+
 		section("Looking round while standing");
 		lane(ctx, input, world, 1400.5, -60, "cut_test_still");
 		final float facing = sample(ctx).horseYaw;

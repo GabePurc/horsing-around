@@ -16,6 +16,7 @@ Fixes a crash on opening a world with MineColonies, and Icy's Better Horses on F
 - **With Epic Fight:** changing what you hold while riding no longer makes Epic Fight's model of you flash in for a moment. As before, it is drawn for your swings and hits, and the rest of the time you sit your horse with your hands on the reins.
 - **With ewewukek's Musket Mod:** aiming a loaded gun from the saddle points your arms where you aim, your body turned to the shot as with a loaded crossbow. Before, your arms swung past the aim, and pointed backwards when you aimed to the side.
 - **A spyglass or a goat horn used while riding** stays at your eye or your mouth as you look around. Before, your arm drifted past your face the further you looked to the side.
+- **A or D alone after a double tap of W** rides your horse straight across where you're looking, and it keeps going when you let go, as it does while you hold W. Before, with the horse riding on by itself, A or D alone only angled it.
 
 ## 0.8.0
 
