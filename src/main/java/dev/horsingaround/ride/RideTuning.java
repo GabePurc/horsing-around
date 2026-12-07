@@ -828,6 +828,12 @@ public final class RideTuning {
 	public static final float BOW_HOLD_SHARE = 0.3F;
 	public static final float BOW_RELEASE_TICKS = 10.0F;
 	/**
+	 * Epic Fight's model of a rider, aiming (client/compat/EpicFightRider): its chest turns to the aim over this many ticks,
+	 * as far as BOW_TWIST_MAX, and its head the rest of the way, no further than this many degrees from the chest.
+	 */
+	public static final float EPIC_FIGHT_AIM_TICKS = 4.0F;
+	public static final float EPIC_FIGHT_HEAD_MAX = 85.0F;
+	/**
 	 * Loose hands lag the body: they drop as the horse lands and lift as it rises (radians per block of saddle lift,
 	 * applied against the lift).
 	 */

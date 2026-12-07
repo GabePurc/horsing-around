@@ -59,6 +59,34 @@ final class EpicFight {
 		}
 	}
 
+	/** Whether its own third-person camera is on: it takes the mouse and turns the player to its own crosshair. */
+	static boolean ownCamera() {
+		try {
+			final Class<?> api = Class.forName("yesman.epicfight.api.client.camera.EpicFightCameraAPI");
+			return (Boolean) api.getMethod("isTPSMode").invoke(api.getMethod("getInstance").invoke(null));
+		} catch (final ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** Which way a joint of its model of the player faces, as last posed: degrees to the right of the way the model faces. */
+	static float jointYaw(final LocalPlayer player, final String name) {
+		try {
+			final Object patch = patch(player);
+			final Object armature = patch.getClass().getMethod("getArmature").invoke(patch);
+			final Object joint = armature.getClass().getMethod("searchJointByName", String.class).invoke(armature, name);
+			final Object[] posed = (Object[]) armature.getClass().getMethod("getPoseMatrices").invoke(armature);
+			final Class<?> matrix = Class.forName("yesman.epicfight.api.utils.math.OpenMatrix4f");
+			// (From where the joint rests to where it is: what that does to straight ahead.)
+			final Object moved = matrix.getMethod("mul", matrix, matrix, matrix).invoke(
+				null, posed[(Integer) joint.getClass().getMethod("getId").invoke(joint)], joint.getClass().getMethod("getToOrigin").invoke(joint), null
+			);
+			return (float) Math.toDegrees(Math.atan2(-matrix.getField("m20").getFloat(moved), matrix.getField("m22").getFloat(moved)));
+		} catch (final ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	/** Its attack key (the left mouse button, as vanilla's). */
 	static KeyMapping attackKey() {
 		try {

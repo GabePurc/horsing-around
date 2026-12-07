@@ -128,6 +128,10 @@ dependencies {
 		add runtimeMod, "maven.modrinth:entitytexturefeatures:${project.etf_version}"
 	}
 
+	if (project.hasProperty("epic_fight_version")) {
+		// Optional integration: its own events, for its camera and its model of a rider (client/compat/EpicFightRider).
+		add compileMod, "maven.modrinth:epic-fight:${project.epic_fight_version}"
+	}
 	if (epicFight) {
 		add runtimeMod, "maven.modrinth:epic-fight:${project.epic_fight_version}"
 	}

@@ -105,7 +105,7 @@ it with them before reversing it. "Now" and any number describe one way of doing
 - Popular mods: no crashes, log errors or silently disabled features, theirs or ours (`runCompat`).
 - Realistic Horse Genetics (user, 2026-11-07; Forge 1.20.1 only, hence that build): its horses ride as vanilla's, and its
   model gets what vanilla's does, at its own size.
-- Epic Fight (user, 2026-12-06): in its own mode it draws the rider, the limbs its own, on the saddle
+- Epic Fight (user, 2026-12-06): its own mode draws the rider, limbs its own, on the saddle, turned to aim
   (`EpicFightRider`).
 
 ## Icy's Better Horses (user, 2026-10-31)

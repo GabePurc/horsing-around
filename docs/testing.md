@@ -90,8 +90,8 @@ most players run the plain model.
 - Forge 1.20.1's horse is Realistic Horse Genetics' (`-PnoGenetics`: vanilla's).
 - `-Picy` (builds with `icy_mods`): rides Icy's cart (`icy-*.png`), failing unless this mod's hooks fit. Audits (not NeoForge's) load Icy's.
 - `-PsmokePlay`: no test: the scene, then the game is yours (`-Picy`: driving a cart; `-Pmusket`: armed).
-- `-PepicFight` (Forge 1.20.1, NeoForge 1.21.1): Epic Fight, which draws the rider in its own mode: `=attack` swings at a
-  gallop, `=switch` changes the held item, `=vanilla` its other mode.
+- `-PepicFight` (Forge 1.20.1, NeoForge 1.21.1): Epic Fight, drawing the rider: `=attack` swings at a gallop, `=switch`
+  changes the held item, `=bow` shoots, `=vanilla` its vanilla mode.
 
 ## Compatibility
 

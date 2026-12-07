@@ -108,6 +108,7 @@ public final class HorsingAroundForgeClient {
 		/^if (EpicFightRider.LOADED) {
 			MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, RenderLivingEvent.Pre.class, event -> EpicFightRider.before(event.getPoseStack()));
 			MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, RenderLivingEvent.Pre.class, event -> EpicFightRider.after(event.getPoseStack(), event.isCanceled()));
+			EpicFightHooks.register();
 		}
 		^///?}
 		if (MixinAudit.ENABLED) {

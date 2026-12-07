@@ -77,11 +77,19 @@ public final class SmokeTest {
 	/**
 	 * -PepicFight (the builds Epic Fight ships for): the run with Epic Fight installed, which draws the player itself in its
 	 * own mode, the one a player starts in. =vanilla: in its other mode, where the game draws the player. =attack: with a
-	 * sword, swung at a gallop (epic-fight-attack.png). =switch: instead of the ride, what the rider holds changes.
+	 * sword, swung at a gallop (epic-fight-attack.png). =switch: instead of the ride, what the rider holds changes. =bow:
+	 * instead of the ride, a bow is shot from the saddle.
 	 */
 	private static final String EPIC_FIGHT = System.getProperty("horsingaround.smoke.epicFight");
 	/** =switch (and a played game): the hotbar slots taken in turn, from an empty hand: a sword, a bow, the empty hand, an axe, the sword. */
 	private static final int[] SWITCH_SLOTS = {1, 2, 0, 3, 1};
+	/** =bow: each shot's view, degrees right of the horse's heading and down; ticks a shot; how far off the crosshair's target an arrow may fly, and off the view Epic Fight's model may face. */
+	private static final float[] BOW_TURNS = {50.0F, -70.0F};
+	private static final float BOW_PITCH = 12.0F;
+	private static final int BOW_TICKS = 80;
+	private static final float BOW_OFF_SIDE = 3.0F;
+	private static final float BOW_OFF_DROP = 5.0F;
+	private static final float BOW_OFF_MODEL = 5.0F;
 	/**
 	 * -Pmusket (NeoForge 1.21.1): with ewewukek's Musket Mod, the rider holding a loaded musket, pistols and cartridges at
 	 * hand. For -PsmokePlay: the aim itself is the client tests' (-Ptests=ride -Psections=hands).
@@ -127,7 +135,7 @@ public final class SmokeTest {
 	private static final int TAP_TICKS = 3;
 
 	private enum Phase {
-		TITLE, LOADING, BUILD, SETTLE, STAND, WALK, GALLOP, JUMP, STOP, REAR, RIDER, ROUGH, WILD, ICY, PLAY, SWITCH, DISMOUNT, FENCE, LEAD, SETTINGS, FINISH
+		TITLE, LOADING, BUILD, SETTLE, STAND, WALK, GALLOP, JUMP, STOP, REAR, RIDER, ROUGH, WILD, ICY, PLAY, SWITCH, BOW, DISMOUNT, FENCE, LEAD, SETTINGS, FINISH
 	}
 
 	private static final String[] SHOTS = {
@@ -148,6 +156,12 @@ public final class SmokeTest {
 	private boolean handedOver;
 	/** With Epic Fight: ticks the rider was drawn by the wrong one of the two, Epic Fight (in its own mode) and the game (in its other). */
 	private int wrongModel;
+	/** =bow: where the view was turned to, the way from the eyes to the crosshair's target (yaw, pitch), and the arrows already judged. */
+	private float bowView;
+	private final float[] bowAim = new float[2];
+	private String bowFault = "";
+	private final float[] bowChest = new float[BOW_TURNS.length];
+	private final java.util.Set<Integer> bowSeen = new java.util.HashSet<>();
 	private Minecraft minecraft;
 	private MinecraftServer server;
 	private Entity horse;
@@ -339,12 +353,13 @@ public final class SmokeTest {
 							}
 						});
 					}
-					this.next(PLAY != null ? Phase.PLAY : "switch".equals(EPIC_FIGHT) ? Phase.SWITCH : ICY ? Phase.ICY : WILD == null ? Phase.STAND : Phase.WILD);
+					this.next(PLAY != null ? Phase.PLAY : "switch".equals(EPIC_FIGHT) ? Phase.SWITCH : "bow".equals(EPIC_FIGHT) ? Phase.BOW : ICY ? Phase.ICY : WILD == null ? Phase.STAND : Phase.WILD);
 				}
 			}
 			case ICY -> this.icyCart(minecraft, t);
 			case PLAY -> this.play(minecraft, t);
 			case SWITCH -> this.switchItems(minecraft, t);
+			case BOW -> this.bowShot(minecraft, t);
 			case STAND -> {
 				if (t == 0) {
 					this.camera(minecraft, minecraft.player, CameraType.THIRD_PERSON_BACK, SIDE_FOV_STILL, false);
@@ -811,6 +826,101 @@ public final class SmokeTest {
 			}
 			LOGGER.info("Horsing Around smoke test passed: Epic Fight drew the rider through {} changes of what they hold", SWITCH_SLOTS.length);
 			this.exitIn = 10;
+		}
+	}
+
+	/**
+	 * -PepicFight=bow: a bow drawn and loosed from the saddle, the view turned off the standing horse's heading to one side
+	 * and then the other. The riding camera keeps the view, and the arrow goes at what is under its crosshair (issue 191:
+	 * Epic Fight's own aiming camera came on with the bow and turned the rider to its own crosshair, so shots went wide).
+	 * Its model of the rider turns to the aim: the head faces the view, and the chest comes round with it from one shot to
+	 * the next (left square on a mount, the bow pointed along the horse).
+	 */
+	private void bowShot(final Minecraft minecraft, final int t) {
+		final LocalPlayer player = minecraft.player;
+		final int shot = t / BOW_TICKS;
+		final int at = t % BOW_TICKS;
+		if (t == 0) {
+			this.camera(minecraft, player, CameraType.THIRD_PERSON_BACK, FOV, true);
+			this.server.execute(() -> this.server.getPlayerList().getPlayers().get(0).setItemInHand(
+				net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW)
+			));
+		}
+		if (at == 10) {
+			// (Standing, the horse stays put while the rider looks round. Down a little: the crosshair on the ground, not far off.)
+			this.bowView = this.horse.getYRot() + BOW_TURNS[shot];
+			this.setView(player, this.bowView, this.bowView, this.bowView, this.bowView, BOW_PITCH, BOW_PITCH);
+		} else if (at == 20) {
+			minecraft.options.keyUse.setDown(true);
+		} else if (at == 45) {
+			this.shoot(minecraft, "epic-fight-bow-" + (shot + 1) + ".png");
+		} else if (at == 50) {
+			// What is under the crosshair, and the way there from the rider's eyes.
+			final net.minecraft.client.Camera camera = minecraft.gameRenderer.mainCamera();
+			//? if >=1.21.11 {
+			final net.minecraft.world.phys.Vec3 from = camera.position();
+			final org.joml.Vector3fc f = camera.forwardVector();
+			//?} else {
+			/*final net.minecraft.world.phys.Vec3 from = camera.getPosition();
+			final org.joml.Vector3fc f = camera.getLookVector();
+			*///?}
+			final net.minecraft.world.phys.Vec3 far = from.add(f.x() * 64.0, f.y() * 64.0, f.z() * 64.0);
+			final net.minecraft.world.phys.HitResult hit = minecraft.level.clip(new net.minecraft.world.level.ClipContext(
+				from, far, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, player
+			));
+			final net.minecraft.world.phys.Vec3 target = hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? far : hit.getLocation();
+			final net.minecraft.world.phys.Vec3 way = target.subtract(player.getEyePosition(1.0F));
+			this.bowAim[0] = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
+			this.bowAim[1] = (float) -Math.toDegrees(Math.atan2(way.y, Math.sqrt(way.x * way.x + way.z * way.z)));
+			final float turned = net.minecraft.util.Mth.wrapDegrees(player.getYRot() - this.bowView);
+			LOGGER.info(
+				"smoke: bow drawn, shot {}: the view {} off where it was turned, pitch {}; the camera looks {} {}; the crosshair's target {} {} from the eyes;"
+					+ " Epic Fight's own camera {}; {}",
+				shot + 1, fmt(turned), fmt(player.getXRot()),
+				fmt(net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-f.x(), f.z())) - this.bowView)),
+				fmt(-Math.toDegrees(Math.asin(f.y()))), fmt(net.minecraft.util.Mth.wrapDegrees(this.bowAim[0] - this.bowView)), fmt(this.bowAim[1]),
+				EpicFight.ownCamera() ? "on" : "off", EpicFight.state(player)
+			);
+			// (Judged with the arrow, so a failing run tells where it went as well.)
+			this.bowFault = EpicFight.ownCamera() ? "Epic Fight's own third-person camera was on with the bow drawn; "
+				: Math.abs(turned) > 0.5F ? "the view moved " + fmt(turned) + " degrees from where it was turned while the bow was drawn; " : "";
+			final float head = EpicFight.jointYaw(player, "Head");
+			this.bowChest[shot] = EpicFight.jointYaw(player, "Chest");
+			LOGGER.info("smoke: shot {}: Epic Fight's model has its head {} and its chest {} degrees right of the horse, the view {}", shot + 1, fmt(head), fmt(this.bowChest[shot]), fmt(BOW_TURNS[shot]));
+			if (Math.abs(net.minecraft.util.Mth.wrapDegrees(head - BOW_TURNS[shot])) > BOW_OFF_MODEL) {
+				this.bowFault += "the head of Epic Fight's model faced " + fmt(head) + " degrees right of the horse, the view " + fmt(BOW_TURNS[shot]) + "; ";
+			}
+			final float round = shot == 0 ? 0.0F : net.minecraft.util.Mth.wrapDegrees(this.bowChest[shot] - this.bowChest[shot - 1] - (BOW_TURNS[shot] - BOW_TURNS[shot - 1]));
+			if (Math.abs(round) > BOW_OFF_MODEL) {
+				this.bowFault += "the chest of Epic Fight's model came " + fmt(this.bowChest[shot] - this.bowChest[shot - 1]) + " degrees round with a view turned "
+					+ fmt(BOW_TURNS[shot] - BOW_TURNS[shot - 1]) + "; ";
+			}
+			minecraft.options.keyUse.setDown(false);
+		} else if (at > 50) {
+			for (final Entity e : minecraft.level.entitiesForRendering()) {
+				final net.minecraft.world.phys.Vec3 v = e.getDeltaMovement();
+				if (e instanceof net.minecraft.world.entity.projectile.Projectile && v.lengthSqr() > 0.25 && !this.bowSeen.contains(e.getId())) {
+					this.bowSeen.add(e.getId());
+					final float yawOff = net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-v.x, v.z)) - this.bowAim[0]);
+					final float pitchOff = (float) -Math.toDegrees(Math.atan2(v.y, Math.sqrt(v.x * v.x + v.z * v.z))) - this.bowAim[1];
+					LOGGER.info("smoke: shot {}: the arrow flies {} to the side of the crosshair's target and {} below it (degrees)", shot + 1, fmt(yawOff), fmt(pitchOff));
+					// (An arrow scatters by about a degree, and has begun to drop by the time it is seen.)
+					if (!this.bowFault.isEmpty() || Math.abs(yawOff) > BOW_OFF_SIDE || Math.abs(pitchOff) > BOW_OFF_DROP) {
+						throw new IllegalStateException("Shot " + (shot + 1) + ": " + this.bowFault + "the arrow flew " + fmt(yawOff)
+							+ " degrees to the side of the crosshair's target and " + fmt(pitchOff) + " below it");
+					}
+					if (shot + 1 == BOW_TURNS.length) {
+						LOGGER.info("Horsing Around smoke test passed: {} arrows from the saddle flew at what was under the crosshair", BOW_TURNS.length);
+						this.exitIn = 10;
+					} else {
+						this.t = (shot + 1) * BOW_TICKS;
+					}
+					return;
+				}
+			}
+			if (at == BOW_TICKS - 1) {
+				throw new IllegalStateException("Shot " + (shot + 1) + ": no arrow was loosed");
+			}
 		}
 	}
 
