@@ -84,6 +84,9 @@ configure(modDev) {
 			sourceSet = sourceSets.client
 			// Only this mod (MDG loads every declared mod by default: the smoke test's would keep the mouse free).
 			loadedMods = [mods.horsingaround]
+			// NVIDIA's Linux driver (580.196) dies as NeoForge 26.3's early loading window hands over to the game's, with its
+			// threaded optimisations on. Sodium turns them off itself; a game without it gets the same (other drivers ignore it).
+			environment '__GL_THREADED_OPTIMIZATIONS', '0'
 		}
 		client {
 			client()
