@@ -46,7 +46,6 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 ### Reading results
 
 - Failures: `grep -E 'FAIL|INCOMPLETE' build/run/clientGameTest/horsingaround-*-report.txt`.
-  Screenshots beside them.
 - F3+B draws the ridden horse's box, line, heading, plan and look-ahead findings.
 - Test horses wear colour-coded legs (`src/gametest/debugpack`). `-PplainTextures` for real ones; `-PvanillaModel` for the plain
   model with no pack (Forge's games always: `docs/porting.md`). `LegProbe` measures the legs as drawn: judge leg work by its numbers and close shots.
@@ -54,9 +53,9 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
   `HorseTrace`; otherwise a tick goes missing.
 - Test games are silent and run light: lowest settings, a 2 GB heap and (26.3) performance mods. `-PplainGame` drops the mods;
   `-PfullGraphics` keeps them normal.
-- Test games don't wait for real time (`TestClock`): the clock counts drawn frames, 5.9 to a tick, so a run goes as fast as the
-  machine draws and every tick gets the same frames. Frame-sampling checks need several frames a tick, not a whole number.
-  `-PrealTime` runs at normal speed; perf, gallery and store always do.
+- Test games don't wait for real time (`TestClock`): the clock counts drawn frames, 5.9 to a tick, so every tick gets the same
+  frames. Frame-sampling checks need several frames a tick, not a whole number.
+  `-PrealTime` runs at normal speed, as perf, gallery and store do.
 - Lanes start from a horse with no AI until mounted (`lane()`): one that idled first may start off its line.
 
 ## Other runs
@@ -97,9 +96,9 @@ most players run the plain model.
 
 `./gradlew runCompat --continue` (26.3) runs tests in a production game per pack of popular mods (`compatPacks` in
 `gradle/compat.gradle`). Results: `build/run/compat/<pack>/`.
-Add a pack mod when a popular one appears. `-PcompatSections`, `-PcompatTests` change what runs. Play with a pack: `./gradlew playCompat<Pack>`,
-with worlds kept in `build/run/play/<pack>/`. Icy's boots onto a horse pulling a cart, Spatial GUI onto
-a saddled one (`PlayScene`; `-Pscene=wagon`, `horse`, `saddled`, or `none` to play normally; `-PsceneCheck=1` shoots and quits).
+`-PcompatSections`, `-PcompatTests` change what runs. Play with a pack: `./gradlew playCompat<Pack>`
+(worlds in `build/run/play/<pack>/`). Icy's boots onto a horse pulling a cart, Spatial GUI onto
+a saddled one (`PlayScene`; `-Pscene=wagon`, `horse`, `saddled` or `none`; `-PsceneCheck=1` shoots and quits).
 
 The `icys` pack rides an American Paint (`TestHorse`) through the horse tests, which must pass as on a vanilla horse;
 `MountsTest` also checks a Friesian under both riding styles and the breeds' traits. `IcyFeaturesTest` (`-PcompatTests=icy`) rides Icy's gear on
@@ -107,8 +106,9 @@ this mod's riding; while working on carts, `-PcompatSections=` runs only some of
 
 The `realcamera` pack rides first person over steps in each of Real Camera's modes (`RealCameraTest`). Leawind's Third Person
 stops at 26.2: `-Pleawind -Ptests=thirdperson` (Fabric 1.20.1, 1.21.1, 26.2).
-The `spatialgui` pack opens screens from the saddle (`SpatialGuiTest`, on the real clock Spatial GUI eases by); before 26.3,
-`-PspatialGui -Ptests=spatialgui`.
+The `spatialgui` pack opens screens from the saddle (`SpatialGuiTest`); `punchy` rides first person
+(`PunchyTest`, by screenshot: its licence forbids reading its code), each in a second game at normal speed
+(`<pack>-realtime/`). Other builds: `-PspatialGui -Ptests=spatialgui`, `-Ppunchy -Ptests=punchy`.
 
 Icy's features with only screens or keys aren't tested. Check by hand in `playCompatIcys`, on this mod's riding:
 

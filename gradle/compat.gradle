@@ -30,7 +30,8 @@ if (storeShaderPack) {
 // Compatibility runs: the built mod in a real (production) game alongside packs of popular mods from Modrinth, running
 // the client tests (mounts, the dedicated-server ride and the core ride sections). Each pack runs on its own:
 //   ./gradlew runCompatPerformance (or Animation, Camera, Horses), or ./gradlew runCompat --continue for all of them.
-// Reports, screenshots and the game log land in build/run/compat/<pack>/. A run fails on failed checks, a crash, a
+// Reports, screenshots and the game log land in build/run/compat/<pack>/ (a pack's game at normal speed:
+// <pack>-realtime/). A run fails on failed checks, a crash, a
 // mixin conflict, or a warning or error that names this mod; compat-findings.txt lists every mixin and mod warning
 // for review.
 
@@ -102,13 +103,21 @@ def compatPacks = [
 		"spatial-gui:ftH16uMQ", // 1.12.0-hotfix (draws screens on a plane in the world and moves the camera to frame it)
 		"yacl:s9SjoFu1",        // 3.9.7+26.3-fabric
 	],
+	punchy: [
+		"punchy-fpa:JRytS9VK", // 3.2b (draws its own first-person arms and animates them with the player's movement)
+	],
 ]
 
 def compatTests = project.findProperty("compatTests")
 // (The horses pack skips the server test: Horseman's server config isn't loaded in the test's second, in-process server.)
 // (Icy's pack rides one of its breeds through the horse tests, an American Paint: a vanilla horse's size, summoned with
 // the tests' own stats, and none of its abilities changes how it rides. MountsTest checks the breeds' traits.)
-def compatPackTests = [horses: "ride,mounts", icys: "ride,terrain,mounts,server,icy", realcamera: "realcamera,mounts,server,ride", spatialgui: "spatialgui,mounts,server,ride"]
+def compatPackTests = [horses: "ride,mounts", icys: "ride,terrain,mounts,server,icy", realcamera: "realcamera,mounts,server,ride"]
+// A test that measures another mod's own animation runs at normal speed, in a second game of its own: Spatial GUI eases its
+// camera on the real clock (at the frame clock's pace a tick saw more of its easing than in play), and Punchy!'s clock
+// can't be known, its code being closed to reading. The pack's other tests keep the frame clock, the pace their limits are
+// set at: at normal speed the ride test's tightest fail on some machines, with the mod or without.
+def compatPackRealTimeTests = [spatialgui: "spatialgui", punchy: "punchy"]
 def compatPackHorse = [icys: "icys-better-horses:american_paint_horse"]
 def compatPlayScene = [icys: "cart", spatialgui: "saddled"]
 // (Most packs run the ride test's core and cuts sections; Icy's runs every section, its breed standing in for the horse.)
@@ -152,28 +161,28 @@ def runCompat = tasks.register("runCompat") {
 	group = "verification"
 	description = "Runs the client tests in a production game with each pack of popular mods."
 }
-compatPacks.keySet().each { name ->
-	def runDir = rootProject.layout.buildDirectory.dir("run/compat/$name").get().asFile
-	def task = tasks.register("runCompat${name.capitalize()}", clientProductionRunTask) {
+// One game of a pack's: its tests, on the frame clock or not. (suffix: "" or "RealTime", in the task's name and the folder's.)
+def compatGameTask = { String name, String suffix, String tests, boolean frameClock ->
+	def runDir = rootProject.layout.buildDirectory.dir("run/compat/$name" + (suffix.isEmpty() ? "" : "-" + suffix.toLowerCase())).get().asFile
+	def task = tasks.register("runCompat${name.capitalize()}${suffix}", clientProductionRunTask) {
 		group = "verification"
 		description = "Runs the client tests in a production game with the $name pack."
 		dependsOn "installFreshAnimations"
 		usesService(compatGame)
 		outputs.upToDateWhen { false } // Loom counts an unchanged run as up to date and would skip it.
-		finalizedBy "compatFindings${name.capitalize()}"
+		finalizedBy "compatFindings${name.capitalize()}${suffix}"
 		mods.from(tasks.named("jar"))
 		mods.from(gametestJar)
 		mods.from(configurations.named("compatBase"))
 		mods.from(configurations.named("compat${name.capitalize()}"))
 		jvmArgs.add("-Dhorsingaround.gametest")
-		jvmArgs.add("-Dhorsingaround.tests=" + (compatTests ?: compatPackTests[name] ?: "mounts,server,ride"))
+		jvmArgs.add("-Dhorsingaround.tests=" + tests)
 		jvmArgs.add("-Dhorsingaround.sections=" + (compatSections ?: compatPackSections.getOrDefault(name, "core,cuts")))
 		if (compatPackHorse[name]) {
 			jvmArgs.add("-Dhorsingaround.horse=" + compatPackHorse[name])
 		}
 		jvmArgs.add("-Dhorsingaround.scenario=")
-		// (Spatial GUI eases its camera on the real clock: at the frame clock's pace a tick saw more of its easing than in play.)
-		jvmArgs.add("-Dhorsingaround.frameClock=" + (!project.hasProperty("realTime") && name != "spatialgui"))
+		jvmArgs.add("-Dhorsingaround.frameClock=" + frameClock)
 		// (X11 on Linux, from a Wayland session's shell too: with RenderSystemMixin in the tests, as these can't be given an environment.)
 		if (System.getProperty("os.name").startsWith("Linux") && System.getenv("DISPLAY") != null) {
 			jvmArgs.add("-Dorg.lwjgl.opengl.contextAPI=native")
@@ -190,7 +199,7 @@ compatPacks.keySet().each { name ->
 		}
 	}
 	// Runs after the game even when the tests failed, so the log is always checked.
-	tasks.register("compatFindings${name.capitalize()}") {
+	tasks.register("compatFindings${name.capitalize()}${suffix}") {
 		doLast {
 			def log = new File(runDir, "logs/latest.log")
 			def lines = log.exists() ? log.readLines() : []
@@ -203,6 +212,18 @@ compatPacks.keySet().each { name ->
 				throw new GradleException("Compatibility problems with the $name pack:\n" + blocking.take(40).join("\n"))
 			}
 		}
+	}
+	return task
+}
+compatPacks.keySet().each { name ->
+	def tests = compatTests ?: compatPackTests[name] ?: "mounts,server,ride"
+	def realTimeTests = (compatPackRealTimeTests[name] ?: "").split(",").findAll { !it.isEmpty() }
+	// (-PcompatTests: one game, at normal speed if a test it names needs that.)
+	def task = compatGameTask(name, "", tests, !project.hasProperty("realTime") && !tests.split(",").any { it in realTimeTests })
+	if (!realTimeTests.isEmpty() && compatTests == null) {
+		// (After the pack's other tests, and whether or not they passed.)
+		def realTime = compatGameTask(name, "RealTime", realTimeTests.join(","), false)
+		task.configure { finalizedBy realTime }
 	}
 	runCompat.configure { dependsOn task }
 	// To play-test with a pack: ./gradlew playCompatIcys (no tests; worlds and settings stay between runs). A pack with a scene

@@ -126,7 +126,7 @@ whatever size their genes give them.
 <summary><b>Every mod it's tested with</b></summary>
 
 Automated test rides run alongside Sodium, Iris, Lithium, C2ME, FerriteCore, ImmediatelyFast, Entity Culling, More
-Culling, Not Enough Animations, Emotecraft, Better Combat, First-person Model, Real Camera, Shoulder Surfing Reloaded,
+Culling, Not Enough Animations, Emotecraft, Better Combat, Punchy!, First-person Model, Real Camera, Shoulder Surfing Reloaded,
 Leawind's Third Person, Spatial GUI, Camera Overhaul, Freecam, Do a Barrel Roll, AppleSkin, Raised, Better Mount HUD, Jade, Xaero's
 Minimap, Horse Expert, Horseman, Bareback Horse Riding, Mounts Stay Still, Epic Fight, ewewukek's Musket Mod, Icy's Better Horses and
 Realistic Horse Genetics.
