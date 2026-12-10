@@ -2,6 +2,22 @@
 
 Each version's notes are written to paste straight into the store version pages.
 
+## 0.8.1
+
+Fixes a crash on opening a world with MineColonies, and Icy's Better Horses on Forge and NeoForge, where you sat between your horse and the cart you were driving. Riders also look right with Epic Fight, ewewukek's Musket Mod and a spyglass, and Spatial GUI's screens open properly from the saddle.
+
+### Fixed
+- **A crash on opening a world with MineColonies.** Its cavalry horses, and any other mod's horse set up the same way, no longer crash the game as they are created.
+- **With Icy's Better Horses on Forge (Minecraft 1.20.1) and NeoForge (Minecraft 1.21.1):** this mod didn't notice that Icy's was installed. Now it does, as on Fabric:
+  - Driving a cart or wagon, you sit on its bench instead of between the bench and your horse.
+  - The **Riding** choice is in the settings, on the Compatibility tab: whose riding horses use. With the default, Horsing Around, Icy's own gaits and auto-ride step aside, and each breed's traits count while you ride.
+  - On Forge, the rest of what this mod does for Icy's carts and breeds on Fabric is switched on too.
+- **With Spatial GUI:** opening your inventory or your horse's from the saddle now moves the camera to frame the screen, and eases it back when you close it. Before, the camera snapped in first person and didn't move at all in third person.
+- **With Epic Fight:** in Epic Fight's own mode, its model of you stays on for the whole ride, sitting on the saddle, leaning with your horse and turning to where you aim. Before, you changed between its model and the game's at every swing, and for a moment whenever you changed what you hold. Arrows shot from the saddle fly at your crosshair. Before, drawing a bow switched on Epic Fight's own aiming camera, and your shots landed well off it. In its vanilla mode you ride as without Epic Fight, your hands on the reins.
+- **With ewewukek's Musket Mod:** aiming a loaded gun from the saddle points your arms where you aim, your body turned to the shot as with a loaded crossbow. Before, your arms swung past the aim, and pointed backwards when you aimed to the side.
+- **A spyglass or a goat horn used while riding** stays at your eye or your mouth as you look around. Before, your arm drifted past your face the further you looked to the side.
+- **A or D alone after a double tap of W** rides your horse straight across where you're looking, and it keeps going when you let go, as it does while you hold W. Before, with the horse riding on by itself, A or D alone only angled it.
+
 ## 0.8.0
 
 Horsing Around now runs on Forge for every Minecraft version from 1.20.1 to 26.3, and adds freelook: a key that lets you look around without turning your horse. It also works with Epic Fight and Leawind's Third Person, and carts from Icy's Better Horses ride properly on Minecraft 1.20.1 and 1.21.1.

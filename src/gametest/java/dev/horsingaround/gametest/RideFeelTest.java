@@ -1685,6 +1685,31 @@ public final class RideFeelTest implements ClientGameTest {
 		input.releaseKey(o -> o.keyRight);
 		ticksUntilStopped(ctx, 60);
 
+		section("A or D alone, locked into riding on by a double tap of W: across the view, still locked");
+		lane(ctx, input, world, 1480.5, -60, "across_locked_test");
+		input.pressKey(o -> o.keyUp);
+		ctx.waitTicks(3);
+		input.pressKey(o -> o.keyUp);
+		ctx.waitTicks(40);
+		check("locked, it trots on along the view with no keys held (deg off it)", Math.abs(Mth.wrapDegrees(sample(ctx).horseYaw - sample(ctx).playerYaw)), 0.0, 5.0);
+		input.holdKey(o -> o.keyRight);
+		ctx.waitTicks(60);
+		check("D alone: horse rides 90 deg right of the view (deg)", Mth.wrapDegrees(sample(ctx).horseYaw - sample(ctx).playerYaw), 85.0, 95.0);
+		check("...still locked, still trotting", runLocked(ctx) && sample(ctx).gait == RideTuning.TROT);
+		input.holdKey(o -> o.keyUp);
+		ctx.waitTicks(40);
+		check("W+D: 45 deg right of the view (deg)", Mth.wrapDegrees(sample(ctx).horseYaw - sample(ctx).playerYaw), 40.0, 50.0);
+		input.releaseKey(o -> o.keyUp);
+		input.releaseKey(o -> o.keyRight);
+		ctx.waitTicks(40);
+		check("no keys: rides on along the view (deg off it)", Math.abs(Mth.wrapDegrees(sample(ctx).horseYaw - sample(ctx).playerYaw)), 0.0, 5.0);
+		check("...at a trot, still locked", runLocked(ctx) && sample(ctx).gait == RideTuning.TROT);
+		input.pressKey(o -> o.keyDown);
+		check("S unlocks", !runLocked(ctx));
+		ticksUntilStopped(ctx, 80);
+		// (Or the next section's first W would make a double tap with the last one.)
+		ctx.waitTicks(10);
+
 		section("Looking round while standing");
 		lane(ctx, input, world, 1400.5, -60, "cut_test_still");
 		final float facing = sample(ctx).horseYaw;
@@ -2140,10 +2165,46 @@ public final class RideFeelTest implements ClientGameTest {
 			RideTuning.BOW_TWIST_MAX)), 0.0, 0.02);
 		check("loaded crossbow: the holding arm points along the aim (rad)", Math.abs(arms[1] - (arms[7] - 0.3F)), 0.0, 0.05);
 		handShots(ctx, "20h_crossbow_loaded");
+
+		// A spyglass: at the eye wherever the rider looks (the arm follows the head, so the torso's turn is not added to it).
+		hold(ctx, "spyglass");
+		input.lookAt(180.0F + 70.0F, 10.0F);
+		input.holdKey(o -> o.keyUse);
+		ctx.waitFor(mc -> mc.player.getTicksUsingItem() >= 3, 100);
+		arms = riderArms(ctx);
+		check("spyglass, looking right: the torso is turned too (rad)", arms[6], 0.2, RideTuning.BOW_TWIST_MAX);
+		check("spyglass, looking right: the arm holds it to the eye (yaw off the head's, rad)", Math.abs(arms[1] - (arms[7] - 0.2618F)), 0.0, 0.05);
+		handShots(ctx, "20i_spyglass");
+		input.releaseKey(o -> o.keyUse);
+		ctx.waitTicks(3);
+		if (TestEnv.modLoaded("musketmod")) {
+			musketAim(ctx, input);
+		}
 		input.lookAt(180.0F, 10.0F);
 		hold(ctx, "air");
 		ctx.runOnClient(mc -> FilmCamera.stop());
 		ctx.waitTicks(5);
+	}
+
+	/**
+	 * -Pmusket: ewewukek's Musket Mod aims a loaded gun with both arms along the head, as the game holds a loaded crossbow.
+	 * The rider's turned torso must not carry them past the aim (issue 187: aimed to the side, they pointed backwards).
+	 */
+	private void musketAim(final ClientGameTestContext ctx, final TestInput input) {
+		this.server.runCommand("item replace entity @p weapon.mainhand with musketmod:musket[musketmod:loaded=true]");
+		for (final float aim : new float[] {40.0F, -80.0F}) {
+			final String name = "loaded musket, aimed " + (aim > 0.0F ? "right" : "left");
+			input.lookAt(180.0F + aim, 10.0F);
+			ctx.waitTicks(5);
+			final float[] arms = riderArms(ctx);
+			log("  (%s: head %.2f, torso %.2f, gun arm %.2f %.2f %.2f, other arm %.2f %.2f %.2f)", name, arms[7], arms[6], arms[0], arms[1], arms[2], arms[3], arms[4], arms[5]);
+			check(name + ": the gun arm points along the aim (rad off)", Math.abs(arms[1] - (arms[7] - 0.3F)), 0.0, 0.05);
+			check(name + ": and is raised to it (rad off)", Math.abs(arms[0] - (arms[8] + 0.1F - Mth.HALF_PI)), 0.0, 0.05);
+			check(name + ": the other arm supports the gun (rad off)", Math.abs(arms[4] - (arms[7] + 0.6F)), 0.0, 0.05);
+			check(name + ": the torso turns square to the aim (body against the aim, rad)", Math.abs(arms[6] - Mth.clamp(arms[7], -RideTuning.BOW_TWIST_MAX,
+				RideTuning.BOW_TWIST_MAX)), 0.0, 0.02);
+			handShots(ctx, aim > 0.0F ? "20j_musket_right" : "20k_musket_left");
+		}
 	}
 
 	/** Puts {@code item} in the player's main hand and lets a couple of frames draw. */

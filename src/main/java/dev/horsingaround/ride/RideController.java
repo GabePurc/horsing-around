@@ -29,7 +29,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * <p>Controls: W rides at the current gait, sprint taps spur up a gait, S taps rein down a gait, S held brakes then
  * backs up, letting go lets the horse ease to a stop. A double tap of W spurs up a gait too and locks the horse into
  * riding on with W let go, until S. The horse heads where the camera looks; with W, A/D angle it 45 degrees off the view,
- * and A or D alone ride it across the view (90 degrees off), at the gait too. The view is never moved. Space jumps
+ * and A or D alone ride it across the view (90 degrees off), at the gait too, locked or not. The view is never moved. Space jumps
  * immediately, harder the faster the horse is going.
  */
 public final class RideController {
@@ -58,10 +58,10 @@ public final class RideController {
 		final long started = profile ? System.nanoTime() : 0L;
 		s.steered = true;
 		final int spurs = spurred + (runTap(s, in, urges, reins) ? 1 : 0);
-		// A or D alone ride on at the gait as well, across the view; with W they angle the horse off it.
-		final boolean ahead = in.forward() || s.runLocked;
-		final boolean across = !ahead && !in.backward() && in.left() != in.right();
-		final boolean forward = ahead || across;
+		// A or D alone ride on at the gait as well, across the view; with W they angle the horse off it. Locked into riding on,
+		// the same: the lock stands in for W only while neither is held alone (issue 190).
+		final boolean across = !in.forward() && !in.backward() && in.left() != in.right();
+		final boolean forward = in.forward() || s.runLocked || across;
 		if (horse.onGround()) {
 			s.leapt = false;
 		}
