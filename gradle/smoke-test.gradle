@@ -15,6 +15,9 @@
 //   place of the usual ride one of its carts behind the horse, its rider drawn over a trench, at a gallop and in a turn.
 // -PsmokeCloseUp (=degrees the side view turns): a shot every tick of the head and bridle at a gallop, a jump and on the
 //   rough course, on a large window (see SmokeTest).
+// -PsmokePlay: no test. The scene is built (with -Picy, a cart hitched behind the horse) and the game handed to the player
+//   in the saddle, with the mouse, sound and usual settings, in build/run/smoke/<version>/ as ever. =check takes a
+//   screenshot there (play-check.png) and quits.
 //
 // The NeoForge and Forge nodes (build.neoforge.gradle, build.forge.gradle) run the same test natively:
 // ./gradlew :<version>-neoforge:runSmoke (not -PsmokeWithoutMod, which needs Fabric Loader).
@@ -32,6 +35,9 @@ def smokeDir = rootProject.layout.buildDirectory.dir("run/smoke/${project.name}"
 def plain = project.hasProperty("smokePlain")
 def freshAnimations = !plain && !forgeGradle && !project.hasProperty("smokeNoPack")
 def closeUp = project.hasProperty("smokeCloseUp")
+def play = project.hasProperty("smokePlay")
+// (Handed to the player, not -PsmokePlay=check.)
+def played = play && project.property("smokePlay").toString() != "check"
 def freshAnimationsName = forgeGradle ? null : project.ext.freshAnimationsZip.name
 def gameJava = project.ext.javaVersion
 // What the game is told, as system properties.
@@ -44,6 +50,16 @@ if (project.hasProperty("epicFight") && project.hasProperty("epic_fight_version"
 }
 if (project.hasProperty("icy") && project.hasProperty("icy_mods")) {
 	gameProps['horsingaround.smoke.icy'] = 'true'
+}
+if (project.hasProperty("musket") && project.hasProperty("musket_mods")) {
+	gameProps['horsingaround.smoke.musket'] = 'true'
+}
+if (play) {
+	gameProps['horsingaround.smoke.play'] = played ? 'true' : 'check'
+}
+if (played) {
+	// (A machine that queues and hides its test games with Spawnproof shows this one: it is someone playing.)
+	extensions.findByName("spawnproof")?.play(forgeGradle ? "runSmokeClient" : "runSmoke")
 }
 if (project.hasProperty("smokeWild")) {
 	gameProps['horsingaround.smoke.wild'] = project.property('smokeWild').toString()
@@ -133,10 +149,12 @@ if (forgeGradle) {
 abstract class SmokeGame implements org.gradle.api.services.BuildService<org.gradle.api.services.BuildServiceParameters.None> {}
 def smokeGame = gradle.sharedServices.registerIfAbsent("smokeGame", SmokeGame) { maxParallelUsages = 1 }
 
-// What the game starts with: the Fresh Animations pack on (unless -PsmokeNoPack or -PsmokePlain) and light settings.
+// What the game starts with: the Fresh Animations pack on (unless -PsmokeNoPack or -PsmokePlain) and light settings
+// (-PsmokePlay: the game's own, with sound).
 def optionsText = [
 	'resourcePacks:["vanilla"' + (freshAnimations ? ',"file/' + freshAnimationsName + '"' : '') + ']',
 	'incompatibleResourcePacks:[]',
+].plus(played ? [] : [
 	'renderDistance:6',
 	'simulationDistance:5',
 	'maxFps:30',
@@ -145,6 +163,8 @@ def optionsText = [
 	'fancyGraphics:false',
 	'particles:2',
 	'soundCategory_master:0.0',
+]).plus([
+	// (Also when played: the scene is built whether or not the window has the focus.)
 	'pauseOnLostFocus:false',
 	'onboardAccessibility:false',
 	'tutorialStep:none',
@@ -153,7 +173,7 @@ def optionsText = [
 	'joinedFirstServer:true',
 	'chatVisibility:0',
 	'touchscreen:false',
-].plus(closeUp ? ['overrideWidth:1920', 'overrideHeight:1080'] : []).join("\n") + "\n"
+]).plus(closeUp ? ['overrideWidth:1920', 'overrideHeight:1080'] : []).join("\n") + "\n"
 
 // Problems that name this mod, or a mixin that could not be applied.
 def smokeProblem = ~/(?i)(Mixin apply failed|Injection validation failed|could not find any targets|InvalidInjectionException|InvalidMixinException|MixinApplyError|MixinTransformerError|Critical injection failure|smoke test failed|\/(ERROR|FATAL)\].*horsing.?around|^\s+at dev\.horsingaround\.)/
@@ -173,7 +193,9 @@ tasks.matching { it.name == (forgeGradle ? "runSmokeClient" : "runSmoke") }.conf
 	})
 	// On the Java players run this version with (the old loaders' Mixin can't read a newer Java's classes).
 	task.javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(gameJava) }
-	task.timeout = java.time.Duration.ofMinutes(15)
+	if (!played) {
+		task.timeout = java.time.Duration.ofMinutes(15)
+	}
 	task.doFirst {
 		new File(smokeDir, "logs").deleteDir()
 		new File(smokeDir, "screenshots").deleteDir()
@@ -197,6 +219,14 @@ tasks.matching { it.name == (forgeGradle ? "runSmokeClient" : "runSmoke") }.conf
 		def lines = log.exists() ? log.readLines() : []
 		def problems = lines.findAll { it =~ smokeProblem }
 		def corrections = lines.findAll { it =~ serverCorrection }
+		if (play) {
+			// (No test ran: the scene was set and the game handed over, or with =check quit there.)
+			if (!lines.any { it.contains("the scene is set") } || !problems.isEmpty()) {
+				throw new GradleException("The scene to play was never set on ${label}; see ${log}\n" + (problems + lines.findAll { it.contains("smoke") }).take(30).join("\n"))
+			}
+			logger.lifecycle("The scene to play was set on ${label}" + (played ? "" : "; screenshot in ${smokeDir}/screenshots"))
+			return
+		}
 		if (!lines.any { it.contains("Horsing Around smoke test passed") } || !problems.isEmpty()) {
 			throw new GradleException("Smoke test failed on ${label}; see ${log}\n" + (problems + lines.findAll { it.contains("smoke test") }).take(30).join("\n"))
 		}

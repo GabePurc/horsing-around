@@ -1,12 +1,11 @@
 # Testing
 
-If a check enforces something wrong, fix the check and say so in the PR. When feel numbers change on purpose, update the
-targets.
+A wrong check: fix it and say so in the PR. Feel numbers changed on purpose: update the targets.
 
 ## Client tests (every build)
 
-`./gradlew :<version>:runClientGameTest` (`:<version>-neoforge:`, `:<version>-forge:`) runs these; all fail on server corrections ("moved wrongly")
-and log warnings. They run on this project's harness (`src/gametest/.../harness`, from Fabric API's). Loader differences sit in `TestEnv`, `gametest/neoforge` and `gametest/forge`, version ones in conditions
+`./gradlew :<version>[-neoforge|-forge]:runClientGameTest` runs these; all fail on server corrections ("moved wrongly")
+and log warnings. They run on this project's harness (`gametest/harness`, from Fabric API's). Loader differences sit in `TestEnv`, `gametest/neoforge` and `gametest/forge`, version ones in conditions
 (shared ones in `Versions`; version-only mixins come from the mixin configs' plugins).
 
 - `RideFeelTest` (`ride`): every mechanic in hand-built lanes, with simulated keys.
@@ -39,7 +38,7 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 | `landings` | Jumps and drops, takeoff and landing tick by tick (`landingshots`: shots) |
 | `idle`, `unseen` | Horses no one rides: level, grass, a lead, a step's edge; moved out of view (`performance` pack) |
 | `exits`, `strafe` | Out of water onto banks; stopping after A or D alone |
-| `hands`, `icons` | Rider's arms with items; shulker boxes with Entity Model Features |
+| `hands`, `icons` | Rider's arms with items (`-Pmusket`, NeoForge 1.21.1: a musket's aim); shulker boxes with Entity Model Features |
 | `freelook` | Held, a bow shot, let go, toggled (also in `cuts`) |
 | `rear` | A ridden horse rears; on a pack's model the seat stays on the measured saddle (also in `core`) |
 | `leads` | Leads on the drawn horse and rider, in both views (also in `steps`) |
@@ -65,7 +64,7 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 - `-Ptests=gallery`: clean store screenshots.
 - `-Ptests=perf`: load, not pass/fail: horses of every kind in a pen, a gallop round them for 90 s; server tick time, frame rate and
   plan times in `horsingaround-perf-report.txt`.
-- `-Pprofile`, on any run: a Java Flight Recording, `horsingaround-profile.jfr` in the run folder.
+- `-Pprofile`, any run: a Java Flight Recording (`horsingaround-profile.jfr`, run folder).
 - `-Ptests=store`: films the README's clips and stills in a generated world (`StoreMediaTest`, `FilmCamera`; `-Pscenario=gaits,river`
   for some), with ATMOSPHERICS for the sky. `scripts/store-media.sh` turns them into `docs/media/`, as MP4 and animated WebP. Every
   client test run clears `build/run/clientGameTest`, so encode before the next run. Stills may use shaders; the user wants clips
@@ -76,30 +75,30 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 
 ## Smoke test (every version)
 
-`./gradlew :<version>:runSmoke` (`src/smoke`; plain `runSmoke` runs each in turn). A flat world, a saddled horse
+`./gradlew :<version>[-neoforge|-forge]:runSmoke` (`src/smoke`; plain `runSmoke`: each in turn). A flat world, a saddled horse
 through a stand, walk, gallop, jump and stop, then a rough course. It fails unless the log reports a pass, nothing names this mod in an
-error, and the server corrected no move. Screenshots: `build/run/smoke/<version>/screenshots/`. Look at them with and without the pack:
+error, and the server corrected no move. Screenshots: `build/run/smoke/<node>/screenshots/`. Look at them with and without the pack:
 most players run the plain model.
 
 - `-PsmokeNoPack`: no Fresh Animations. `-PsmokePlain`: no EMF, ETF or pack.
 - `-PsmokeWithoutMod` (Fabric only): this mod off; corrections only warn. It fails at the course.
-- `-PsmokeWild=<seed>` (`-PsmokeWildAt=x,z` for a fixed start): a two-minute gallop over a real world, failing on any correction. Seed
+- `-PsmokeWild=<seed>` (`-PsmokeWildAt=x,z`: a fixed start): a two-minute gallop over a real world, failing on any correction. Seed
   2145202720632702597 at 7,41 crosses a dip that once rubber-banded.
-- `-PsmokeCloseUp` (`=150` near the front; default 90, the side): 1920x1080 close shots every tick (`closeup-*.png`) and the
-  neck's numbers, for anything that should stay attached.
-- NeoForge and Forge: `:<version>-neoforge:runSmoke` or `-forge:`, results under the node's name. Forge 1.20.1's horse is one of
-  Realistic Horse Genetics' (`-PnoGenetics` for vanilla's).
+- `-PsmokeCloseUp` (`=150` near the front; default 90, the side): 1920x1080 shots every tick (`closeup-*.png`) and the neck's
+  numbers, for anything that should stay attached.
+- Forge 1.20.1's horse is Realistic Horse Genetics' (`-PnoGenetics`: vanilla's).
 - `-Picy` (builds with `icy_mods`): rides Icy's cart (`icy-*.png`), failing unless this mod's hooks fit. Audits (not NeoForge's) load Icy's.
-- `-PepicFight` (Forge 1.20.1, NeoForge 1.21.1): with Epic Fight, which draws the rider in a swing; `=vanilla` its other mode,
-  `=attack` swings at a gallop.
+- `-PsmokePlay`: no test: the scene, then the game is yours (`-Picy`: driving a cart; `-Pmusket`: armed).
+- `-PepicFight` (Forge 1.20.1, NeoForge 1.21.1): Epic Fight, drawing the rider: `=attack` swings at a gallop, `=switch`
+  changes the held item, `=bow` shoots, `=vanilla` its vanilla mode.
 
 ## Compatibility
 
 `./gradlew runCompat --continue` (26.3) runs tests in a production game per pack of popular mods (`compatPacks` in
 `gradle/compat.gradle`). Results: `build/run/compat/<pack>/`.
-`-PcompatSections`, `-PcompatTests` change what runs. Play with a pack: `./gradlew playCompat<Pack>`
-(worlds in `build/run/play/<pack>/`). Icy's boots onto a tamed horse pulling a cart (`PlayScene`;
-`-Pscene=wagon`, `horse`, or `none` to play normally; `-PsceneCheck=1` takes a screenshot there and quits).
+Add a pack mod when a popular one appears. `-PcompatSections`, `-PcompatTests` change what runs. Play with a pack: `./gradlew playCompat<Pack>`,
+with worlds kept in `build/run/play/<pack>/`. Icy's boots onto a horse pulling a cart, Spatial GUI onto
+a saddled one (`PlayScene`; `-Pscene=wagon`, `horse`, `saddled`, or `none` to play normally; `-PsceneCheck=1` shoots and quits).
 
 The `icys` pack rides an American Paint (`TestHorse`) through the horse tests, which must pass as on a vanilla horse;
 `MountsTest` also checks a Friesian under both riding styles and the breeds' traits. `IcyFeaturesTest` (`-PcompatTests=icy`) rides Icy's gear on

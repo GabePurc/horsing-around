@@ -119,7 +119,7 @@ def compatPackTests = [horses: "ride,mounts", icys: "ride,terrain,mounts,server,
 // set at: at normal speed the ride test's tightest fail on some machines, with the mod or without.
 def compatPackRealTimeTests = [spatialgui: "spatialgui", punchy: "punchy"]
 def compatPackHorse = [icys: "icys-better-horses:american_paint_horse"]
-def compatPlayScene = [icys: "cart"]
+def compatPlayScene = [icys: "cart", spatialgui: "saddled"]
 // (Most packs run the ride test's core and cuts sections; Icy's runs every section, its breed standing in for the horse.)
 def compatPackSections = [icys: "", performance: "core,cuts,unseen"]
 def compatSections = project.findProperty("compatSections")

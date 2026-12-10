@@ -30,7 +30,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.animal.equine.Horse;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -114,6 +117,7 @@ public final class MountsTest implements ClientGameTest {
 			llama(ctx, input, world);
 			vehicles(ctx, input, world);
 			mobRiders(ctx, world);
+			horseAskedEarly(world);
 			serverWithoutTheMod(ctx, input, world);
 			if (IcyCompat.LOADED) {
 				icysBreeds(ctx, input, world);
@@ -377,6 +381,42 @@ public final class MountsTest implements ClientGameTest {
 		server.runCommand("kill @e[type=minecraft:skeleton]");
 		server.runCommand("kill @e[type=minecraft:husk]");
 		server.runCommand("difficulty peaceful");
+	}
+
+	// ---- Another mod's horse ----
+
+	/**
+	 * Another mod's horse can ask how high it steps while the game is still making it (MineColonies' cavalry horse does, for
+	 * its pathfinding), before the horse's own fields are set: this mod's answer must not need them (issue 189, a crash on
+	 * joining a world).
+	 */
+	private void horseAskedEarly(final TestSingleplayerContext world) {
+		section("Another mod's horse, asked for its step height while being made");
+		final String thrown = world.getServer().computeOnServer(server -> {
+			try {
+				new EarlyStepHorse(server.overworld());
+				return "";
+			} catch (final RuntimeException e) {
+				return ": " + e;
+			}
+		});
+		check("the horse is made" + thrown, thrown.isEmpty());
+	}
+
+	/** Asks from the mob's constructor, which makes the navigator: as early as a horse can be asked anything. */
+	private static final class EarlyStepHorse extends Horse {
+		EarlyStepHorse(final Level level) {
+			//? if >=26.2 {
+			super(net.minecraft.world.entity.EntityTypes.HORSE, level);
+			//?} else
+			/*super(net.minecraft.world.entity.EntityType.HORSE, level);*/
+		}
+
+		@Override
+		protected PathNavigation createNavigation(final Level level) {
+			this.maxUpStep();
+			return super.createNavigation(level);
+		}
 	}
 
 	// ---- A server without the mod ----

@@ -77,9 +77,24 @@ public final class SmokeTest {
 	/**
 	 * -PepicFight (the builds Epic Fight ships for): the run with Epic Fight installed, which draws the player itself in its
 	 * own mode, the one a player starts in. =vanilla: in its other mode, where the game draws the player. =attack: with a
-	 * sword, swung at a gallop (epic-fight-attack.png).
+	 * sword, swung at a gallop (epic-fight-attack.png). =switch: instead of the ride, what the rider holds changes. =bow:
+	 * instead of the ride, a bow is shot from the saddle.
 	 */
 	private static final String EPIC_FIGHT = System.getProperty("horsingaround.smoke.epicFight");
+	/** =switch (and a played game): the hotbar slots taken in turn, from an empty hand: a sword, a bow, the empty hand, an axe, the sword. */
+	private static final int[] SWITCH_SLOTS = {1, 2, 0, 3, 1};
+	/** =bow: each shot's view, degrees right of the horse's heading and down; ticks a shot; how far off the crosshair's target an arrow may fly, and off the view Epic Fight's model may face. */
+	private static final float[] BOW_TURNS = {50.0F, -70.0F};
+	private static final float BOW_PITCH = 12.0F;
+	private static final int BOW_TICKS = 80;
+	private static final float BOW_OFF_SIDE = 3.0F;
+	private static final float BOW_OFF_DROP = 5.0F;
+	private static final float BOW_OFF_MODEL = 5.0F;
+	/**
+	 * -Pmusket (NeoForge 1.21.1): with ewewukek's Musket Mod, the rider holding a loaded musket, pistols and cartridges at
+	 * hand. For -PsmokePlay: the aim itself is the client tests' (-Ptests=ride -Psections=hands).
+	 */
+	private static final boolean MUSKET = Boolean.getBoolean("horsingaround.smoke.musket");
 	/**
 	 * -Dhorsingaround.smoke.wild=seed: instead of the run on the flat, a long ride over a normal world of that seed (a
 	 * gallop with turns and jumps, wherever it leads), for the server corrections only natural ground brings out.
@@ -99,6 +114,11 @@ public final class SmokeTest {
 	 * (screenshots/closeup-*.png; the head is off centre, crop to it) and the neck's numbers in the log.
 	 */
 	private static final String CLOSE_UP = System.getProperty("horsingaround.smoke.closeUp");
+	/**
+	 * -PsmokePlay: the scene and no test, to play a build by hand. Once the player is in the saddle (with -Picy, driving a
+	 * cart hitched behind the horse) the game is theirs. =check: a screenshot from there (play-check.png), then the game quits.
+	 */
+	private static final String PLAY = System.getProperty("horsingaround.smoke.play");
 	private static final float SIDE_TURN = CLOSE_UP == null || CLOSE_UP.isEmpty() ? 90.0F : Float.parseFloat(CLOSE_UP);
 	private static final int CLOSE_UP_FOV = 50;
 
@@ -115,7 +135,7 @@ public final class SmokeTest {
 	private static final int TAP_TICKS = 3;
 
 	private enum Phase {
-		TITLE, LOADING, BUILD, SETTLE, STAND, WALK, GALLOP, JUMP, STOP, REAR, RIDER, ROUGH, WILD, ICY, DISMOUNT, FENCE, LEAD, SETTINGS, FINISH
+		TITLE, LOADING, BUILD, SETTLE, STAND, WALK, GALLOP, JUMP, STOP, REAR, RIDER, ROUGH, WILD, ICY, PLAY, SWITCH, BOW, DISMOUNT, FENCE, LEAD, SETTINGS, FINISH
 	}
 
 	private static final String[] SHOTS = {
@@ -132,6 +152,16 @@ public final class SmokeTest {
 	private int total;
 	/** Counts down to quitting once the run is over (leaves the screenshots time to be written). */
 	private int exitIn = -1;
+	/** -PsmokePlay: the scene is set and the player has the game. */
+	private boolean handedOver;
+	/** With Epic Fight: ticks the rider was drawn by the wrong one of the two, Epic Fight (in its own mode) and the game (in its other). */
+	private int wrongModel;
+	/** =bow: where the view was turned to, the way from the eyes to the crosshair's target (yaw, pitch), and the arrows already judged. */
+	private float bowView;
+	private final float[] bowAim = new float[2];
+	private String bowFault = "";
+	private final float[] bowChest = new float[BOW_TURNS.length];
+	private final java.util.Set<Integer> bowSeen = new java.util.HashSet<>();
 	private Minecraft minecraft;
 	private MinecraftServer server;
 	private Entity horse;
@@ -222,6 +252,9 @@ public final class SmokeTest {
 			}
 			return;
 		}
+		if (this.handedOver) {
+			return;
+		}
 		try {
 			if (++this.total > MAX_TICKS) {
 				throw new IllegalStateException("Timed out in phase " + this.phase);
@@ -303,13 +336,30 @@ public final class SmokeTest {
 							this.server.execute(() -> this.server.getPlayerList().getPlayers().get(0).setItemInHand(
 								net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD)
 							));
+						} else if (EPIC_FIGHT.equals("switch") || PLAY != null) {
+							this.server.execute(() -> {
+								final net.minecraft.world.entity.player.Inventory held = this.server.getPlayerList().getPlayers().get(0).getInventory();
+								held.setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+								held.setItem(2, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW));
+								held.setItem(3, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_AXE));
+							});
 						}
 						LOGGER.info("smoke: Epic Fight: {}", EpicFight.state(minecraft.player));
 					}
-					this.next(ICY ? Phase.ICY : WILD == null ? Phase.STAND : Phase.WILD);
+					if (MUSKET) {
+						this.server.execute(() -> {
+							for (final String items : new String[] {"musket[musketmod:loaded=true]", "pistol[musketmod:loaded=true]", "cartridge 32"}) {
+								this.server.getCommands().performPrefixedCommand(this.server.createCommandSourceStack().withSuppressedOutput(), "give @p musketmod:" + items);
+							}
+						});
+					}
+					this.next(PLAY != null ? Phase.PLAY : "switch".equals(EPIC_FIGHT) ? Phase.SWITCH : "bow".equals(EPIC_FIGHT) ? Phase.BOW : ICY ? Phase.ICY : WILD == null ? Phase.STAND : Phase.WILD);
 				}
 			}
 			case ICY -> this.icyCart(minecraft, t);
+			case PLAY -> this.play(minecraft, t);
+			case SWITCH -> this.switchItems(minecraft, t);
+			case BOW -> this.bowShot(minecraft, t);
 			case STAND -> {
 				if (t == 0) {
 					this.camera(minecraft, minecraft.player, CameraType.THIRD_PERSON_BACK, SIDE_FOV_STILL, false);
@@ -353,6 +403,9 @@ public final class SmokeTest {
 					this.tap(minecraft.options.keySprint, 1);
 				}
 				this.meter.sample(this.horse);
+				if (EPIC_FIGHT != null && t >= 40 && EpicFight.tookOver() == EPIC_FIGHT.equals("vanilla")) {
+					this.wrongModel++;
+				}
 				if ("attack".equals(EPIC_FIGHT) && t >= 40 && t <= 80) {
 					// Three swings at a gallop: riding goes on through them (the gallop's speed is checked below).
 					if (t % 20 == 0) {
@@ -371,6 +424,14 @@ public final class SmokeTest {
 					this.gallopSpeed = this.meter.tail();
 					if (!WITHOUT_MOD && this.gallopSpeed < this.walkSpeed * 2.8) {
 						throw new IllegalStateException("The horse never reached a gallop: " + fmt(this.gallopSpeed) + " against " + fmt(this.walkSpeed));
+					}
+					if (EPIC_FIGHT != null) {
+						// (One model for the whole gallop, swings and all: Epic Fight's in its own mode, the game's in its other.)
+						final String drawn = EPIC_FIGHT.equals("vanilla") ? "Epic Fight" : "the game";
+						LOGGER.info("smoke: {} drew the rider for {} of {} ticks of the gallop", drawn, this.wrongModel, t - 39);
+						if (this.wrongModel > 0) {
+							throw new IllegalStateException("For " + this.wrongModel + " ticks of the gallop " + drawn + " drew the rider");
+						}
 					}
 					this.next(Phase.JUMP);
 				}
@@ -645,18 +706,7 @@ public final class SmokeTest {
 			this.camera(minecraft, minecraft.player, CameraType.THIRD_PERSON_BACK, SIDE_FOV_STILL, false);
 			this.sideView = true;
 		} else if (t == 40) {
-			// (Issue 179: on Forge, where Icy's mod id is icys_better_horses, this mod didn't see it nor hook its cart, and seated
-			// the rider on the saddle, ahead of the bench.)
-			if (!dev.horsingaround.ride.IcyCompat.LOADED) {
-				throw new IllegalStateException("This mod doesn't see Icy's Better Horses installed");
-			}
-			if (!this.jobFinished() || Float.isNaN(cartYaw)) {
-				throw new IllegalStateException("No cart of Icy's is hitched behind the horse");
-			}
-			if (cart == null) {
-				throw new IllegalStateException("This mod's hooks on Icy's cart don't fit: the cart and its rider are where Icy's mod has them");
-			}
-			LOGGER.info("smoke: Icy's cart is hitched, and this mod's cart hooks fit");
+			this.cartHitched();
 			this.shoot(minecraft, ICY_SHOTS[0]);
 			minecraft.player.setYRot(150.0F);
 		} else if (t == 70) {
@@ -714,7 +764,166 @@ public final class SmokeTest {
 		}
 	}
 
+	/**
+	 * Issue 179: on Forge, where Icy's mod id is icys_better_horses, this mod didn't see it nor hook its cart, and seated the
+	 * rider on the saddle, ahead of the bench.
+	 */
+	private void cartHitched() {
+		if (!dev.horsingaround.ride.IcyCompat.LOADED) {
+			throw new IllegalStateException("This mod doesn't see Icy's Better Horses installed");
+		}
+		if (!this.jobFinished() || Float.isNaN(dev.horsingaround.ride.IcyCompat.riddenCartYaw(this.horse, 1.0F))) {
+			throw new IllegalStateException("No cart of Icy's is hitched behind the horse");
+		}
+		if (dev.horsingaround.ride.IcyCompat.cartLean(this.horse) == null) {
+			throw new IllegalStateException("This mod's hooks on Icy's cart don't fit: the cart and its rider are where Icy's mod has them");
+		}
+		LOGGER.info("smoke: Icy's cart is hitched, and this mod's cart hooks fit");
+	}
+
+	/** -PsmokePlay: with -Picy the cart is hitched, seen from behind; then the keys and the view are the player's. */
+	private void play(final Minecraft minecraft, final int t) {
+		if (t == 0 && ICY) {
+			this.job(Scene::hitchCart);
+		}
+		if (t == 0 && (ICY || MUSKET || EPIC_FIGHT != null)) {
+			// (Played for how the rider, or what is behind them, looks.)
+			minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		} else if (t == 40) {
+			if (ICY) {
+				this.cartHitched();
+			}
+			LOGGER.info("smoke: the scene is set, and the game is the player's");
+			if (PLAY.equals("check")) {
+				this.shoot(minecraft, "play-check.png");
+				this.exitIn = 30;
+			}
+			this.handedOver = true;
+		}
+	}
+
 	/** Forward released: the horse rolls to a stop. */
+	/**
+	 * -PepicFight=switch: what the rider holds changes in the saddle. The rider stays Epic Fight's to draw throughout (issue
+	 * 188: its model and the game's took turns at every change).
+	 */
+	private void switchItems(final Minecraft minecraft, final int t) {
+		if (t == 0) {
+			this.camera(minecraft, minecraft.player, CameraType.THIRD_PERSON_BACK, SIDE_FOV_STILL, false);
+			this.sideView = true;
+		} else if (t % 40 == 20 && t / 40 < SWITCH_SLOTS.length) {
+			this.tap(minecraft.options.keyHotbarSlots[SWITCH_SLOTS[t / 40]], 1);
+		}
+		if (t >= 10 && !EpicFight.tookOver()) {
+			this.wrongModel++;
+			LOGGER.info("smoke: the game drew the rider {} ticks after a change: {}", (t + 20) % 40, EpicFight.playing(minecraft.player));
+		}
+		if (t == 70) {
+			this.shoot(minecraft, "epic-fight-switch.png");
+		} else if (t >= 40 * SWITCH_SLOTS.length + 20) {
+			if (this.wrongModel > 0) {
+				throw new IllegalStateException("The game drew the rider for " + this.wrongModel + " ticks while what they hold changed");
+			}
+			LOGGER.info("Horsing Around smoke test passed: Epic Fight drew the rider through {} changes of what they hold", SWITCH_SLOTS.length);
+			this.exitIn = 10;
+		}
+	}
+
+	/**
+	 * -PepicFight=bow: a bow drawn and loosed from the saddle, the view turned off the standing horse's heading to one side
+	 * and then the other. The riding camera keeps the view, and the arrow goes at what is under its crosshair (issue 191:
+	 * Epic Fight's own aiming camera came on with the bow and turned the rider to its own crosshair, so shots went wide).
+	 * Its model of the rider turns to the aim: the head faces the view, and the chest comes round with it from one shot to
+	 * the next (left square on a mount, the bow pointed along the horse).
+	 */
+	private void bowShot(final Minecraft minecraft, final int t) {
+		final LocalPlayer player = minecraft.player;
+		final int shot = t / BOW_TICKS;
+		final int at = t % BOW_TICKS;
+		if (t == 0) {
+			this.camera(minecraft, player, CameraType.THIRD_PERSON_BACK, FOV, true);
+			this.server.execute(() -> this.server.getPlayerList().getPlayers().get(0).setItemInHand(
+				net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW)
+			));
+		}
+		if (at == 10) {
+			// (Standing, the horse stays put while the rider looks round. Down a little: the crosshair on the ground, not far off.)
+			this.bowView = this.horse.getYRot() + BOW_TURNS[shot];
+			this.setView(player, this.bowView, this.bowView, this.bowView, this.bowView, BOW_PITCH, BOW_PITCH);
+		} else if (at == 20) {
+			minecraft.options.keyUse.setDown(true);
+		} else if (at == 45) {
+			this.shoot(minecraft, "epic-fight-bow-" + (shot + 1) + ".png");
+		} else if (at == 50) {
+			// What is under the crosshair, and the way there from the rider's eyes.
+			final net.minecraft.client.Camera camera = minecraft.gameRenderer.mainCamera();
+			//? if >=1.21.11 {
+			final net.minecraft.world.phys.Vec3 from = camera.position();
+			final org.joml.Vector3fc f = camera.forwardVector();
+			//?} else {
+			/*final net.minecraft.world.phys.Vec3 from = camera.getPosition();
+			final org.joml.Vector3fc f = camera.getLookVector();
+			*///?}
+			final net.minecraft.world.phys.Vec3 far = from.add(f.x() * 64.0, f.y() * 64.0, f.z() * 64.0);
+			final net.minecraft.world.phys.HitResult hit = minecraft.level.clip(new net.minecraft.world.level.ClipContext(
+				from, far, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, player
+			));
+			final net.minecraft.world.phys.Vec3 target = hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? far : hit.getLocation();
+			final net.minecraft.world.phys.Vec3 way = target.subtract(player.getEyePosition(1.0F));
+			this.bowAim[0] = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
+			this.bowAim[1] = (float) -Math.toDegrees(Math.atan2(way.y, Math.sqrt(way.x * way.x + way.z * way.z)));
+			final float turned = net.minecraft.util.Mth.wrapDegrees(player.getYRot() - this.bowView);
+			LOGGER.info(
+				"smoke: bow drawn, shot {}: the view {} off where it was turned, pitch {}; the camera looks {} {}; the crosshair's target {} {} from the eyes;"
+					+ " Epic Fight's own camera {}; {}",
+				shot + 1, fmt(turned), fmt(player.getXRot()),
+				fmt(net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-f.x(), f.z())) - this.bowView)),
+				fmt(-Math.toDegrees(Math.asin(f.y()))), fmt(net.minecraft.util.Mth.wrapDegrees(this.bowAim[0] - this.bowView)), fmt(this.bowAim[1]),
+				EpicFight.ownCamera() ? "on" : "off", EpicFight.state(player)
+			);
+			// (Judged with the arrow, so a failing run tells where it went as well.)
+			this.bowFault = EpicFight.ownCamera() ? "Epic Fight's own third-person camera was on with the bow drawn; "
+				: Math.abs(turned) > 0.5F ? "the view moved " + fmt(turned) + " degrees from where it was turned while the bow was drawn; " : "";
+			final float head = EpicFight.jointYaw(player, "Head");
+			this.bowChest[shot] = EpicFight.jointYaw(player, "Chest");
+			LOGGER.info("smoke: shot {}: Epic Fight's model has its head {} and its chest {} degrees right of the horse, the view {}", shot + 1, fmt(head), fmt(this.bowChest[shot]), fmt(BOW_TURNS[shot]));
+			if (Math.abs(net.minecraft.util.Mth.wrapDegrees(head - BOW_TURNS[shot])) > BOW_OFF_MODEL) {
+				this.bowFault += "the head of Epic Fight's model faced " + fmt(head) + " degrees right of the horse, the view " + fmt(BOW_TURNS[shot]) + "; ";
+			}
+			final float round = shot == 0 ? 0.0F : net.minecraft.util.Mth.wrapDegrees(this.bowChest[shot] - this.bowChest[shot - 1] - (BOW_TURNS[shot] - BOW_TURNS[shot - 1]));
+			if (Math.abs(round) > BOW_OFF_MODEL) {
+				this.bowFault += "the chest of Epic Fight's model came " + fmt(this.bowChest[shot] - this.bowChest[shot - 1]) + " degrees round with a view turned "
+					+ fmt(BOW_TURNS[shot] - BOW_TURNS[shot - 1]) + "; ";
+			}
+			minecraft.options.keyUse.setDown(false);
+		} else if (at > 50) {
+			for (final Entity e : minecraft.level.entitiesForRendering()) {
+				final net.minecraft.world.phys.Vec3 v = e.getDeltaMovement();
+				if (e instanceof net.minecraft.world.entity.projectile.Projectile && v.lengthSqr() > 0.25 && !this.bowSeen.contains(e.getId())) {
+					this.bowSeen.add(e.getId());
+					final float yawOff = net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-v.x, v.z)) - this.bowAim[0]);
+					final float pitchOff = (float) -Math.toDegrees(Math.atan2(v.y, Math.sqrt(v.x * v.x + v.z * v.z))) - this.bowAim[1];
+					LOGGER.info("smoke: shot {}: the arrow flies {} to the side of the crosshair's target and {} below it (degrees)", shot + 1, fmt(yawOff), fmt(pitchOff));
+					// (An arrow scatters by about a degree, and has begun to drop by the time it is seen.)
+					if (!this.bowFault.isEmpty() || Math.abs(yawOff) > BOW_OFF_SIDE || Math.abs(pitchOff) > BOW_OFF_DROP) {
+						throw new IllegalStateException("Shot " + (shot + 1) + ": " + this.bowFault + "the arrow flew " + fmt(yawOff)
+							+ " degrees to the side of the crosshair's target and " + fmt(pitchOff) + " below it");
+					}
+					if (shot + 1 == BOW_TURNS.length) {
+						LOGGER.info("Horsing Around smoke test passed: {} arrows from the saddle flew at what was under the crosshair", BOW_TURNS.length);
+						this.exitIn = 10;
+					} else {
+						this.t = (shot + 1) * BOW_TICKS;
+					}
+					return;
+				}
+			}
+			if (at == BOW_TICKS - 1) {
+				throw new IllegalStateException("Shot " + (shot + 1) + ": no arrow was loosed");
+			}
+		}
+	}
+
 	private void stop(final Minecraft minecraft, final int t) {
 		if (t == 0) {
 			minecraft.options.keyUp.setDown(false);

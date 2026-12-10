@@ -84,6 +84,9 @@ configure(modDev) {
 			sourceSet = sourceSets.client
 			// Only this mod (MDG loads every declared mod by default: the smoke test's would keep the mouse free).
 			loadedMods = [mods.horsingaround]
+			// NVIDIA's Linux driver (580.196) dies as NeoForge 26.3's early loading window hands over to the game's, with its
+			// threaded optimisations on. Sodium turns them off itself; a game without it gets the same (other drivers ignore it).
+			environment '__GL_THREADED_OPTIMIZATIONS', '0'
 		}
 		client {
 			client()
@@ -129,7 +132,7 @@ dependencies {
 	}
 
 	if (project.hasProperty("epic_fight_version")) {
-		// Optional integration: the rider Epic Fight draws (client/compat/EpicFightRider).
+		// Optional integration: its own events, for its camera and its model of a rider (client/compat/EpicFightRider).
 		add compileMod, "maven.modrinth:epic-fight:${project.epic_fight_version}"
 	}
 	if (epicFight) {
@@ -151,6 +154,10 @@ dependencies {
 	// -Ppunchy: Punchy! (punchy_mods), for its client test (-Ptests=punchy).
 	if (project.hasProperty("punchy") && project.hasProperty("punchy_mods")) {
 		project.punchy_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
+	}
+	// -Pmusket: ewewukek's Musket Mod and the Cloth Config it needs (musket_mods), for a rider's aim (-Ptests=ride -Psections=hands).
+	if (project.hasProperty("musket") && project.hasProperty("musket_mods")) {
+		project.musket_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
 	}
 
 	if (forge) {
