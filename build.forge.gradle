@@ -239,7 +239,10 @@ afterEvaluate {
 				def log = new File(auditDir, "logs/latest.log")
 				def text = log.exists() ? log.text : ""
 				def problems = text.readLines().findAll { it =~ /Mixin apply for mod|Mixin apply failed|Injection validation failed|could not find any targets|InvalidInjectionException|InvalidMixinException|MixinApplyError|MixinTransformerError|Critical injection failure/ }
-				if (!text.contains("Horsing Around mixin audit passed") || !problems.isEmpty()) {
+				// (The server rides a horse too, ServerRideCheck.)
+				problems += text.readLines().findAll { it.contains("Horsing Around server ride failed") }
+				def rode = side != "Server" || text.contains("Horsing Around server ride passed")
+				if (!text.contains("Horsing Around mixin audit passed") || !rode || !problems.isEmpty()) {
 					throw new GradleException("Mixin audit failed on ${mc} Forge (${what}); see ${log}\n" + problems.take(20).join("\n"))
 				}
 				logger.lifecycle("Mixin audit passed on ${mc} Forge (${what}).")

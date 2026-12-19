@@ -5,9 +5,6 @@
 	"name": "Horsing Around tests",
 	"environment": "*",
 	"entrypoints": {
-		"fabric-gametest": [
-			${serverTests}
-		],
 		"client": [
 			"dev.horsingaround.gametest.harness.impl.ClientGameTestSetup"
 		]

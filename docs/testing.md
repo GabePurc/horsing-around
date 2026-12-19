@@ -61,7 +61,6 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 
 ## Other runs
 
-- `./gradlew runGameTest`: the mod on a bare dedicated server (no client code), riding there.
 - `-Ptests=gallery`: clean store screenshots.
 - `-Ptests=perf`: load, not pass/fail: horses of every kind in a pen, a gallop round them for 90 s; server tick time, frame rate and
   plan times in `horsingaround-perf-report.txt`.
