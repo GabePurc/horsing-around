@@ -205,48 +205,46 @@ final class ServerRideCheck {
 
 	/** A player the server simulates, as the game's own tests make (not in the world, only on the horse). */
 	private static Player rider(final ServerLevel level) {
-		final GameProfile profile = new GameProfile(UUID.randomUUID(), "server-ride");
-		//? if >=1.21.6 {
-		return new Player(level, profile) {
-			@Override
-			public GameType gameMode() {
-				return GameType.SURVIVAL;
-			}
+		return new Rider(level, new GameProfile(UUID.randomUUID(), "server-ride"));
+	}
 
-			@Override
-			public boolean isClientAuthoritative() {
-				return false;
-			}
-		};
-		//?} elif >=1.21.5 {
-		/*return new Player(level, BlockPos.ZERO, 0.0F, profile) {
-			@Override
-			public GameType gameMode() {
-				return GameType.SURVIVAL;
-			}
+	/**
+	 * Named, not anonymous: javac names an anonymous class's constructor parameters after the superclass's, and a
+	 * Minecraft jar that calls them all {@code o} (Forge 1.20.1 on CI) then fails to compile.
+	 */
+	private static final class Rider extends Player {
+		Rider(final ServerLevel level, final GameProfile profile) {
+			//? if >=1.21.6 {
+			super(level, profile);
+			//?} else
+			/*super(level, BlockPos.ZERO, 0.0F, profile);*/
+		}
 
-			@Override
-			public boolean isClientAuthoritative() {
-				return false;
-			}
-		};
-		*///?} else {
-		/*return new Player(level, BlockPos.ZERO, 0.0F, profile) {
-			@Override
-			public boolean isSpectator() {
-				return false;
-			}
+		//? if >=1.21.5 {
+		@Override
+		public GameType gameMode() {
+			return GameType.SURVIVAL;
+		}
 
-			@Override
-			public boolean isCreative() {
-				return false;
-			}
+		@Override
+		public boolean isClientAuthoritative() {
+			return false;
+		}
+		//?} else {
+		/*@Override
+		public boolean isSpectator() {
+			return false;
+		}
 
-			@Override
-			public boolean isLocalPlayer() {
-				return true;
-			}
-		};
+		@Override
+		public boolean isCreative() {
+			return false;
+		}
+
+		@Override
+		public boolean isLocalPlayer() {
+			return true;
+		}
 		*///?}
 	}
 
