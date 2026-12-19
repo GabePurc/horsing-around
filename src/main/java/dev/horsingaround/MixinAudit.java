@@ -9,7 +9,8 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
  * Dev check for each Minecraft version this mod is built for ({@code ./gradlew :<version>:auditMixins}, the built jar in a
  * production game and on a dedicated server): once the game is up, every class this mod's mixins patch is loaded, so a
  * mixin that no longer fits fails here (the run adds {@code -Dmixin.debug.countInjections}, so an injection that finds
- * nothing to inject into fails too), then the game quits. Off unless {@code -Dhorsingaround.audit=true}.
+ * nothing to inject into fails too), then the game quits; the dedicated server first rides a horse ({@link ServerRideCheck}).
+ * Off unless {@code -Dhorsingaround.audit=true}.
  */
 public final class MixinAudit {
 	public static final boolean ENABLED = Boolean.getBoolean("horsingaround.audit");
@@ -29,7 +30,12 @@ public final class MixinAudit {
 	public static void server(final MinecraftServer server) {
 		if (server.isDedicatedServer()) {
 			run("server");
-			server.halt(false);
+			ServerRideCheck.start(server);
 		}
+	}
+
+	/** Each server tick of an audit run. */
+	public static void tick(final MinecraftServer server) {
+		ServerRideCheck.tick(server);
 	}
 }

@@ -2,7 +2,7 @@
 
 ## Check the candidate
 
-1. `./gradlew build auditMixins runGameTest`
+1. `./gradlew build auditMixins`
 2. `./gradlew runClientGameTestParallel --continue`
 3. `./gradlew runCompat --continue`, then read `build/run/compat/<pack>/compat-findings.txt` and the reports.
 

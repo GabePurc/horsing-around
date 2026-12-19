@@ -42,6 +42,7 @@ public final class HorsingAroundNeoForge {
 		NeoForge.EVENT_BUS.addListener(TagsUpdatedEvent.class, event -> Mounts.invalidate());
 		if (MixinAudit.ENABLED) {
 			NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, event -> MixinAudit.server(event.getServer()));
+			NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> MixinAudit.tick(event.getServer()));
 		}
 	}
 

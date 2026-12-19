@@ -1,7 +1,6 @@
 // The client tests on Fabric, every version: ./gradlew :<version>:runClientGameTest, reports and screenshots in
-// build/run/clientGameTest/ (26.3) or build/run/clientGameTest-<version>/. On 26.3, ./gradlew runGameTest also starts a
-// bare dedicated server (no client code) and rides a horse on it. What both loaders share (runs, shards, reports) is
-// client-tests-common.gradle.
+// build/run/clientGameTest/ (26.3) or build/run/clientGameTest-<version>/. What both loaders share (runs, shards, reports)
+// is client-tests-common.gradle.
 def mc = sc.current.version
 def mainVersion = mc == '26.3'
 def testFolder = mainVersion ? "clientGameTest" : "clientGameTest-${mc}"
@@ -9,7 +8,7 @@ fabricApi {
 	configureTests {
 		createSourceSet = true
 		modId = "horsingaround-gametest"
-		enableGameTests = mainVersion
+		enableGameTests = false
 		enableClientGameTests = false
 	}
 }
@@ -17,9 +16,9 @@ fabricApi {
 sourceSets.gametest.java.exclude 'dev/horsingaround/gametest/neoforge/**', 'dev/horsingaround/gametest/forge/**'
 sourceSets.gametest.resources.exclude 'META-INF/neoforge.mods.toml', 'horsingaround-gametest-neoforge.mixins.json', 'META-INF/mods.toml', 'horsingaround-gametest-forge.mixins.json'
 if (!mainVersion) {
-	// 26.3's alone until their compat packs move (issue 127): the bare-server test (Fabric's game test API), the store
-	// and gallery shots, Icy's and Real Camera's tests, and the compat games' play scene.
-	sourceSets.gametest.java.exclude(['DedicatedServerTest', 'StoreMediaTest', 'GalleryTest', 'ClipCursor', 'IcyFeaturesTest', 'RealCameraTest', 'PlayScene']
+	// 26.3's alone until their compat packs move (issue 127): the store and gallery shots, Icy's and Real Camera's tests,
+	// and the compat games' play scene.
+	sourceSets.gametest.java.exclude(['StoreMediaTest', 'GalleryTest', 'ClipCursor', 'IcyFeaturesTest', 'RealCameraTest', 'PlayScene']
 		.collect { "dev/horsingaround/gametest/${it}.java".toString() })
 }
 dependencies {
@@ -29,8 +28,8 @@ dependencies {
 		gametestCompileOnly "org.lwjgl:lwjgl-sdl:3.4.3" // (The game brings it at run time.)
 	}
 }
-// The test metadata and mixin configs carry this node's Java version, and the bare-server test only where it runs.
-def testResourceProps = [mixinJava: (javaVersion == 21 ? 17 : javaVersion).toString(), serverTests: mainVersion ? '"dev.horsingaround.gametest.DedicatedServerTest"' : '']
+// The test metadata and mixin configs carry this node's Java version.
+def testResourceProps = [mixinJava: (javaVersion == 21 ? 17 : javaVersion).toString()]
 tasks.named("processGametestResources") {
 	inputs.properties testResourceProps
 	filesMatching(["fabric.mod.json", "*.mixins.json"]) {
@@ -47,7 +46,6 @@ loom.runs.register("clientGameTest") {
 }
 // Test games run in the repo's build/run/ (this node's own folder is versions/<version>/).
 loom.runs.matching { it.name == "clientGameTest" }.configureEach { run -> run.runDir "../../build/run/${testFolder}" }
-loom.runs.matching { it.name == "gameTest" }.configureEach { run -> run.runDir "../../build/run/gameTest" }
 
 ext.clientTestRuns = testFolder
 apply from: rootProject.layout.projectDirectory.file('gradle/client-tests-common.gradle')

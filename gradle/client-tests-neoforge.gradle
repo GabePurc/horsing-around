@@ -15,7 +15,7 @@ sourceSets {
 		runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.client.runtimeClasspath + sourceSets.main.output + sourceSets.client.output
 	}
 	// (Fabric's: its metadata, the bare-server test on Fabric's game test API, and the compat games' play scene.)
-	gametest.java.exclude 'dev/horsingaround/gametest/DedicatedServerTest.java', 'dev/horsingaround/gametest/PlayScene.java'
+	gametest.java.exclude 'dev/horsingaround/gametest/PlayScene.java'
 	if (forge) {
 		gametest.resources.exclude 'fabric.mod.json', 'META-INF/neoforge.mods.toml', 'horsingaround-gametest-neoforge.mixins.json'
 		gametest.java.exclude 'dev/horsingaround/gametest/neoforge/**'

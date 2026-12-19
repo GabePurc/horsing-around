@@ -41,6 +41,7 @@ public final class HorsingAroundFabric implements ModInitializer {
 		CommonLifecycleEvents.TAGS_LOADED.register((registries, client) -> Mounts.invalidate());
 		if (MixinAudit.ENABLED) {
 			ServerLifecycleEvents.SERVER_STARTED.register(MixinAudit::server);
+			ServerTickEvents.END_SERVER_TICK.register(MixinAudit::tick);
 		}
 	}
 }

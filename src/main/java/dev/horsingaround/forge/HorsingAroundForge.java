@@ -99,6 +99,10 @@ public final class HorsingAroundForge {
 		TagsUpdatedEvent.BUS.addListener(event -> Mounts.invalidate());
 		if (MixinAudit.ENABLED) {
 			ServerStartedEvent.BUS.addListener(event -> MixinAudit.server(event.getServer()));
+			//? if >=1.21.9 {
+			TickEvent.ServerTickEvent.Post.BUS.addListener(event -> MixinAudit.tick(event.server()));
+			//?} else
+			/*TickEvent.ServerTickEvent.Post.BUS.addListener(event -> MixinAudit.tick(event.getServer()));*/
 		}
 		if (FMLEnvironment.dist == Dist.CLIENT) {
 			// (The client's classes can't be named from the common ones.)
@@ -129,6 +133,11 @@ public final class HorsingAroundForge {
 		listen(TagsUpdatedEvent.class, event -> Mounts.invalidate());
 		if (MixinAudit.ENABLED) {
 			listen(ServerStartedEvent.class, event -> MixinAudit.server(event.getServer()));
+			listen(TickEvent.ServerTickEvent.class, event -> {
+				if (event.phase == TickEvent.Phase.END) {
+					MixinAudit.tick(event.getServer());
+				}
+			});
 		}
 		if (FMLEnvironment.dist == Dist.CLIENT) {
 			// (The client's classes can't be named from the common ones.)
