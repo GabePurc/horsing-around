@@ -148,6 +148,11 @@ public final class RideFeelTest implements ClientGameTest {
 				// Only on request (it is part of picking): jumping fences and walls.
 				hurdles(ctx, input, world);
 			}
+			if (sections.contains("hazards") && !sections.contains("picking")) {
+				// Only on request (it is part of picking): lava, and floors with a hazard under them.
+				lava(ctx, input, world);
+				floorsOverHazards(ctx, input, world);
+			}
 			if (sections.contains("straight") && !sections.contains("picking")) {
 				// Only on request (it is part of picking): riding straight at a narrow 2-block ledge.
 				ledgeStraightAhead(ctx, input, world);
@@ -2816,6 +2821,7 @@ public final class RideFeelTest implements ClientGameTest {
 		alongTheEdge(ctx, input, world);
 		safeDrop(ctx, input, world);
 		lava(ctx, input, world);
+		floorsOverHazards(ctx, input, world);
 		gap(ctx, input, world, true);
 		gap(ctx, input, world, false);
 		treeGap(ctx, input, world);
@@ -3207,6 +3213,71 @@ public final class RideFeelTest implements ClientGameTest {
 		}
 		check("stops short of lava (never in it)", !burnt && sample(ctx).y > -60.05);
 		check("stops close to it, not early (front to lava, blocks)", horseZ(ctx) - half(ctx) - -39.0, 0.0, 2.5);
+		stop(ctx, input);
+	}
+
+	/** A floor over a hazard: its block, what is under it, and how high its top is above the ground around it. */
+	private record Floor(String name, String block, String under, double top) {
+	}
+
+	/**
+	 * A floor with a hazard under it is only a floor (issue 195), even one lower than a whole block: the horse sets off on
+	 * it, gallops along it and steps up onto it without a hitch. Where the floor ends, the hazard still stops it.
+	 */
+	private void floorsOverHazards(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		final Floor[] floors = {
+			new Floor("slabs over lava", "smooth_stone_slab", "lava", 0.5),
+			new Floor("slabs over powder snow", "smooth_stone_slab", "powder_snow", 0.5),
+			new Floor("slabs over magma", "smooth_stone_slab", "magma_block", 0.5),
+			new Floor("dirt path over lava", "dirt_path", "lava", 0.9375),
+			new Floor("trapdoors over lava", "iron_trapdoor", "lava", 0.1875),
+		};
+		for (int i = 0; i < floors.length; i++) {
+			final Floor floor = floors[i];
+			final int x = 14000 + i * 40;
+			section("Galloping along " + floor.name);
+			// (The floor first: the hazard goes in under it.)
+			lane(ctx, input, world, x + 0.5, -60 + floor.top, "floor_test_" + i,
+				String.format(Locale.ROOT, "fill %d -60 -75 %d -60 4 minecraft:%s", x - 4, x + 4, floor.block),
+				String.format(Locale.ROOT, "fill %d -61 -75 %d -61 4 minecraft:%s", x - 4, x + 4, floor.under));
+			final int stops = ride(ctx, s -> s.guardStops);
+			final int refusals = ride(ctx, s -> s.refusals);
+			gallopNorth(ctx, input);
+			double slowest = Double.MAX_VALUE;
+			for (int t = 0; t < 300 && horseZ(ctx) > -55.0; t++) {
+				ctx.waitTick();
+				if (horseZ(ctx) < -36.0) {
+					slowest = Math.min(slowest, sample(ctx).speed);
+				}
+			}
+			check("sets off and gets along it (z)", horseZ(ctx), -70.0, -55.0);
+			check("at full pace (slowest / gallop)", slowest == Double.MAX_VALUE ? 0.0 : slowest / GALLOP_SPEED, 0.9, 1.1);
+			check("never plants its feet or refuses", ride(ctx, s -> s.guardStops) == stops && ride(ctx, s -> s.refusals) == refusals);
+			stop(ctx, input);
+		}
+
+		section("Up steps of slabs over lava, to where they end in it");
+		final int x = 14000 + floors.length * 40;
+		// Level ground, slabs over lava, slabs a block up over lava at the height of the first, then open lava.
+		lane(ctx, input, world, x + 0.5, -60, "floor_test_steps",
+			String.format(Locale.ROOT, "fill %d -60 -45 %d -60 -20 minecraft:stone", x - 15, x + 15),
+			String.format(Locale.ROOT, "fill %d -60 -19 %d -60 -10 minecraft:smooth_stone_slab", x - 15, x + 15),
+			String.format(Locale.ROOT, "fill %d -61 -19 %d -61 -10 minecraft:lava", x - 15, x + 15),
+			String.format(Locale.ROOT, "fill %d -59 -30 %d -59 -20 minecraft:smooth_stone_slab", x - 15, x + 15),
+			String.format(Locale.ROOT, "fill %d -60 -29 %d -60 -21 minecraft:lava", x - 14, x + 14),
+			String.format(Locale.ROOT, "fill %d -60 -44 %d -60 -31 minecraft:lava", x - 14, x + 14));
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		boolean burnt = false;
+		int still = 0;
+		for (int t = 0; t < 600 && still < 20; t++) {
+			ctx.waitTick();
+			burnt |= ctx.computeOnClient(mc -> mc.player.getVehicle().isInLava());
+			still = t > 40 && sample(ctx).speed < 0.001 ? still + 1 : 0;
+		}
+		check("climbs both steps (height, blocks)", sample(ctx).y - -60.0, 1.45, 1.55);
+		check("stops where the floor ends (front to lava, blocks)", horseZ(ctx) - half(ctx) - -30.0, 0.0, 2.5);
+		check("never in the lava", !burnt);
 		stop(ctx, input);
 	}
 

@@ -31,7 +31,7 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 | `core`, `cuts`, `stairs`, `picking`, `steps`, `ledges` | The main groups |
 | `climbs` | 2-block climbs by angle, speed, start and surroundings; mountain staircases, terraces |
 | `ways` | Going-round lanes and seeded forests, with every plan logged |
-| `hurdles`, `straight`, `face`, `spam` | Fences; ledges met straight on; jumps at a wall; jump pressed repeatedly |
+| `hurdles`, `hazards`, `straight`, `face`, `spam` | Fences; lava, floors over it; ledges met straight on; jumps at a wall; jump pressed repeatedly |
 | `slopes`, `hill` | Slope and stair lanes; a gallop up a ragged hillside (also in `stairs`) |
 | `slowstep` | Standing, stopping and single steps frame by frame, for snaps, at world tick 158 million |
 | `drawn`, `legs` | Close shots: legs as drawn on slopes and steps; legs in a jump |
