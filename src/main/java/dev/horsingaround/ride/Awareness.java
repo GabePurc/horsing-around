@@ -1106,8 +1106,7 @@ public final class Awareness {
 				}
 				return HAZARD;
 			}
-			final VoxelShape shape = Foliage.leavesOpen(level) && Foliage.isLeaves(state) ? Shapes.empty()
-				: snowFooting && state.is(Blocks.POWDER_SNOW) ? Shapes.block() : state.getCollisionShape(level, POS);
+			final VoxelShape shape = ground(level, state);
 			if (shape.isEmpty() || shape != Shapes.block() && !whole && !covers(shape, inX, inZ)) {
 				if (!fluid.isEmpty() && fluid.is(FluidTags.WATER)) {
 					// Swimming is fine, and water breaks any fall.
@@ -1268,12 +1267,12 @@ public final class Awareness {
 		}
 	}
 
-	/** Whether the body moved by (dx, dz) would overlap a hazard block (or lava) it doesn't overlap now. */
+	/** Whether the body moved by (dx, dz) would overlap a hazard block (or lava) it doesn't overlap now, with no floor over it. */
 	private static boolean entersHazard(final AbstractHorse horse, final double dx, final double dz) {
 		return entersHazard(horse.level(), horse.getBoundingBox(), dx, dz);
 	}
 
-	/** Whether {@code box} moved by (dx, dz) would overlap a hazard block (or lava) it doesn't overlap now. */
+	/** Whether {@code box} moved by (dx, dz) would overlap a hazard block (or lava) it doesn't overlap now, with no floor over it. */
 	private static boolean entersHazard(final Level level, final AABB box, final double dx, final double dz) {
 		final int x0 = Mth.floor(box.minX + Math.min(dx, 0.0));
 		final int x1 = Mth.floor(box.maxX + Math.max(dx, 0.0) - 1.0E-7);
@@ -1300,13 +1299,34 @@ public final class Awareness {
 						continue;
 					}
 					final BlockState state = level.getBlockState(POS.set(x, y, z));
-					if (!state.isAir() && (hazard(state) && !(onHazard && y < feet) || !state.getFluidState().isEmpty() && state.getFluidState().is(FluidTags.LAVA))) {
+					if (!state.isAir() && (hazard(state) && !(onHazard && y < feet) || !state.getFluidState().isEmpty() && state.getFluidState().is(FluidTags.LAVA))
+						&& !covered(level, x, y, z, box.minY)) {
 						return true;
 					}
 				}
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Whether the last block read ({@link #POS} at x, y, z) lies under a floor the body stands on or steps up onto: ground
+	 * across the whole block above it (a slab, a path, a carpet), no higher than a step above {@code feet}.
+	 */
+	private static boolean covered(final Level level, final int x, final int y, final int z, final double feet) {
+		final BlockState above = level.getBlockState(POS.set(x, y + 1, z));
+		if (above.isAir()) {
+			return false;
+		}
+		final VoxelShape shape = ground(level, above);
+		return !shape.isEmpty() && y + 1 + shape.max(Direction.Axis.Y) <= feet + STEP_UP + 0.01
+			&& (Block.isFaceFull(shape, Direction.DOWN) || Block.isFaceFull(shape, Direction.UP));
+	}
+
+	/** What of the block at {@link #POS} holds the horse being read up. */
+	private static VoxelShape ground(final Level level, final BlockState state) {
+		return Foliage.leavesOpen(level) && Foliage.isLeaves(state) ? Shapes.empty()
+			: snowFooting && state.is(Blocks.POWDER_SNOW) ? Shapes.block() : state.getCollisionShape(level, POS);
 	}
 
 	/** Whether the body moved by (dx, dz) would fall further than {@code fall}, with no water below to land in. */
