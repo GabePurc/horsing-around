@@ -1812,9 +1812,9 @@ public final class RideFeelTest implements ClientGameTest {
 	 */
 	private void waterExits(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
 		ctx.runOnClient(mc -> LegProbe.arm(true));
-		// (At a real frame rate: a snap between ticks only shows frame by frame.)
+		// (At a real frame rate: a snap between ticks only shows frame by frame. The test clock draws as many a tick uncapped.)
 		final int frameLimit = ctx.computeOnClient(mc -> mc.options.framerateLimit().get());
-		ctx.runOnClient(mc -> mc.options.framerateLimit().set(120));
+		ctx.runOnClient(mc -> mc.options.framerateLimit().set(TestClock.ON ? frameLimit : 120));
 		try {
 			waterExit(ctx, input, world, 3400, false, 0.0);
 			waterExit(ctx, input, world, 3420, false, 0.5);
@@ -4282,9 +4282,9 @@ public final class RideFeelTest implements ClientGameTest {
 		world.getServer().runOnServer(s -> ((net.minecraft.world.level.storage.ServerLevelData) s.overworld().getLevelData()).setGameTime(158_000_000L));
 		ctx.waitTicks(30);
 		ctx.runOnClient(mc -> LegProbe.arm(true));
-		// (At a real frame rate: a snap between ticks only shows frame by frame.)
+		// (At a real frame rate: a snap between ticks only shows frame by frame. The test clock draws as many a tick uncapped.)
 		final int frameLimit = ctx.computeOnClient(mc -> mc.options.framerateLimit().get());
-		ctx.runOnClient(mc -> mc.options.framerateLimit().set(120));
+		ctx.runOnClient(mc -> mc.options.framerateLimit().set(TestClock.ON ? frameLimit : 120));
 		try {
 			watch(ctx, input, world, "standing still on flat ground", 3240, -60, Double.NaN, Double.NaN, backdrop(3240));
 			// With the front hooves over the edge of a 1-block drop (the box still on the top).

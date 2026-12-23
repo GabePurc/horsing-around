@@ -213,6 +213,7 @@ apply from: repoDir.file('gradle/publish.gradle')
 // The smoke test (src/smoke) and the client tests (src/gametest) run on every version, the compatibility runs on the main one.
 apply from: repoDir.file('gradle/smoke-test.gradle')
 apply from: repoDir.file('gradle/x11-games.gradle')
+apply from: repoDir.file('gradle/time-limits.gradle')
 apply from: repoDir.file('gradle/client-tests.gradle')
 if (mainVersion) {
 	apply from: repoDir.file('gradle/compat.gradle')
