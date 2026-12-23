@@ -58,13 +58,14 @@ final class LogWatch extends AbstractAppender implements AutoCloseable {
 	/**
 	 * An online service failing: another mod's (Emotecraft's emote server and account token, seen in the compatibility
 	 * runs), or the game's own account service turning away the tests' offline player (26.2 logs it on joining a
-	 * server, and a 1.20.1 server logs it when the session service is unavailable or turns a busy machine away). The
-	 * test machine's network and account, not something a ride does. Lines naming this mod always count.
+	 * server, and a 1.20.1 server logs it when the session service is unavailable or turns a busy machine away). Or the
+	 * game failing to read its own process's load for a system report (some Windows machines). The test machine, its network
+	 * and account, not something a ride does. Lines naming this mod always count.
 	 */
 	private static final String[] OFFLINE = {
 		"java.net.", "UnknownHostException", "WebSocket", "Bad Gateway", "AuthFailed", "ForbiddenOperationException",
 		"com.mojang.realmsclient", "Online Emotes handshake", "Failed to retrieve profile key pair",
-		"AuthenticationUnavailableException"
+		"AuthenticationUnavailableException", "Failed to get system info for"
 	};
 
 	private static boolean offline(final String line) {
