@@ -8,7 +8,16 @@ def runBase = project.ext.clientTestRuns
 def taskSuffix = project.ext.has("clientTestTaskSuffix") ? project.ext.clientTestTaskSuffix : ""
 def gameTask = { String shard -> "runClientGameTest${shard}${taskSuffix}".toString() }
 // The loader's own touches to a fresh test game folder (NeoForge: no screen of load warnings before the title screen).
-def prepareRunDir = project.ext.has("prepareClientTestDir") ? project.ext.prepareClientTestDir : { File dir -> }
+def loaderRunDir = project.ext.has("prepareClientTestDir") ? project.ext.prepareClientTestDir : { File dir -> }
+// And silent from its first frame: the tests mute a game only once they start (LowSettings), and a game a mod stops from
+// loading sits on the loader's error screen, playing the title music.
+def prepareRunDir = { File dir ->
+	loaderRunDir(dir)
+	def options = new File(dir, "options.txt")
+	if (!options.exists()) {
+		options.text = "soundCategory_master:0.0\n"
+	}
+}
 
 tasks.register("deleteClientGameTestRunDir", Delete) {
 	delete rootProject.layout.buildDirectory.dir("run/${runBase}")
@@ -54,7 +63,7 @@ def lightTestGame = { task, File dir ->
 	// games load the libraries from elsewhere, and the game's system report logs an error for a missing one.)
 	task.systemProperty "org.lwjgl.system.SharedLibraryExtractPath", new File(dir, "natives").absolutePath
 	task.systemProperty "horsingaround.lowSettings", lowSettings
-	task.systemProperty "horsingaround.frameClock", lowSettings && !clientTests.contains("perf") && !clientTests.contains("spatialgui") && !project.hasProperty("realTime")
+	task.systemProperty "horsingaround.frameClock", lowSettings && !clientTests.contains("perf") && !clientTests.contains("spatialgui") && !clientTests.contains("punchy") && !project.hasProperty("realTime")
 	task.systemProperty "horsingaround.smooth", project.findProperty("smooth") ?: ""
 	task.systemProperty "horsingaround.smoothDump", project.findProperty("smoothDump") ?: ""
 	task.maxHeapSize = "2G"
