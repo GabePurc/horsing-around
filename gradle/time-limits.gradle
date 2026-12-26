@@ -1,0 +1,8 @@
+// Nothing waits for ever: a task still going after its limit is stopped, its game with it, and fails by name. The limits are
+// far above what a healthy run takes (an audit game under a minute, a test shard under four), so a slow machine is safe. The
+// smoke test sets its own, and a game someone is playing has none.
+tasks.configureEach { task ->
+	if (task.name ==~ /runClient|runServer|play.*|runSmoke.*/) return
+	def minutes = task.name ==~ /(?i)(run)?audit.*/ ? 10 : task.name ==~ /runClientGameTest(Ride|Terrain|Others).*/ ? 30 : 60
+	task.timeout.convention(java.time.Duration.ofMinutes(minutes))
+}

@@ -117,7 +117,7 @@ abstract class InstallForgeGames extends DefaultTask {
 		def forgeJson = new groovy.json.JsonSlurper().parse(new File(client, "versions/${id}/${id}.json"))
 		def vanillaFile = new File(client, "versions/${mc}/${mc}.json")
 		if (!vanillaFile.exists()) {
-			def manifest = new groovy.json.JsonSlurper().parse(URI.create("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json").toURL())
+			def manifest = new groovy.json.JsonSlurper().parse(URI.create("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json").toURL(), [connectTimeout: 30_000, readTimeout: 30_000])
 			def entry = manifest.versions.find { it.id == mc }
 			download(entry.url, entry.sha1, vanillaFile)
 		}
@@ -206,7 +206,7 @@ abstract class InstallForgeGames extends DefaultTask {
 		to.parentFile.mkdirs()
 		def part = new File(to.parentFile, "${to.name}.part")
 		def digest = java.security.MessageDigest.getInstance("SHA-1")
-		URI.create(url).toURL().openStream().withCloseable { input ->
+		URI.create(url).toURL().newInputStream(connectTimeout: 30_000, readTimeout: 30_000).withCloseable { input ->
 			part.withOutputStream { out ->
 				input.eachByte(65536) { byte[] buffer, int n ->
 					digest.update(buffer, 0, n)

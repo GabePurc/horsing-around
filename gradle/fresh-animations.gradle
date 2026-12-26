@@ -13,8 +13,11 @@ tasks.register("installFreshAnimations") {
 			freshAnimationsZip.parentFile.mkdirs()
 			def part = File.createTempFile(freshAnimationsZip.name, ".part", freshAnimationsZip.parentFile)
 			try {
-				new URI(freshAnimationsUrl).toURL().withInputStream { input -> part.withOutputStream { it << input } }
+				new URI(freshAnimationsUrl).toURL().newInputStream(connectTimeout: 30_000, readTimeout: 30_000).withCloseable { input -> part.withOutputStream { it << input } }
 				java.nio.file.Files.move(part.toPath(), freshAnimationsZip.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+			} catch (java.nio.file.AccessDeniedException e) {
+				// (Windows will not replace a file another version is copying: it is already whole, so use it.)
+				if (!freshAnimationsZip.exists()) throw e
 			} finally {
 				part.delete()
 			}

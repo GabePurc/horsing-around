@@ -272,6 +272,7 @@ tasks.named("runClient") { dependsOn "installFreshAnimations" }
 // The in-game smoke test, as on Fabric: ./gradlew :<node>:runSmoke.
 apply from: repoDir.file('gradle/smoke-test.gradle')
 apply from: repoDir.file('gradle/x11-games.gradle')
+apply from: repoDir.file('gradle/time-limits.gradle')
 apply from: repoDir.file('gradle/client-tests-neoforge.gradle')
 // Plain "runClient" starts only the main version's (Fabric) game: these answer by path (./gradlew :26.3-neoforge:runClient).
 tasks.matching { it.name in ["runClient", "runServer"] }.configureEach { task ->

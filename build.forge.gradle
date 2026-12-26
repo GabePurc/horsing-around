@@ -255,6 +255,7 @@ tasks.register("auditMixins") {
 	dependsOn auditRuns.collect { it.task }
 }
 apply from: repoDir.file('gradle/x11-games.gradle')
+apply from: repoDir.file('gradle/time-limits.gradle')
 // ForgeGradle's launcher fetches a version's missing assets as each client starts, straight into the Minecraft launcher's
 // assets folder: two clients starting together on a machine without them break each other's downloads, and the test
 // shards start in pairs. So the assets are fetched here first, each file put in place whole, and every client waits.
@@ -275,10 +276,10 @@ abstract class FetchGameAssets extends DefaultTask {
 		def infoFile = indexInfo.get().asFile
 		if (!infoFile.exists()) {
 			def mc = minecraftVersion.get()
-			def entry = slurper.parse(URI.create("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json").toURL()).versions.find { it.id == mc }
+			def entry = slurper.parse(URI.create("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json").toURL(), [connectTimeout: 30_000, readTimeout: 30_000]).versions.find { it.id == mc }
 			if (entry == null) throw new GradleException("Mojang lists no Minecraft ${mc}")
 			infoFile.parentFile.mkdirs()
-			infoFile.text = groovy.json.JsonOutput.toJson(slurper.parse(URI.create(entry.url).toURL()).assetIndex)
+			infoFile.text = groovy.json.JsonOutput.toJson(slurper.parse(URI.create(entry.url).toURL(), [connectTimeout: 30_000, readTimeout: 30_000]).assetIndex)
 		}
 		def info = slurper.parse(infoFile)
 		def index = new File(assets, "indexes/${info.id}.json")
@@ -296,13 +297,26 @@ abstract class FetchGameAssets extends DefaultTask {
 		}
 	}
 
-	// Into a file of its own first, checked, then moved into place whole: another build may be fetching the same file.
+	// Three tries: with every version fetching at once, Mojang's servers drop connections.
 	static void download(String url, String sha1, File to) {
+		for (int attempt = 1; ; attempt++) {
+			try {
+				downloadOnce(url, sha1, to)
+				return
+			} catch (IOException | GradleException e) {
+				if (attempt == 3) throw new GradleException("Couldn't download ${url} in ${attempt} tries: ${e}", e)
+				Thread.sleep(1000L * attempt)
+			}
+		}
+	}
+
+	// Into a file of its own first, checked, then moved into place whole: another build may be fetching the same file.
+	private static void downloadOnce(String url, String sha1, File to) {
 		to.parentFile.mkdirs()
 		def part = File.createTempFile(to.name, ".part", to.parentFile)
 		try {
 			def digest = java.security.MessageDigest.getInstance("SHA-1")
-			URI.create(url).toURL().openStream().withCloseable { input ->
+			URI.create(url).toURL().newInputStream(connectTimeout: 30_000, readTimeout: 30_000).withCloseable { input ->
 				part.withOutputStream { out ->
 					input.eachByte(65536) { byte[] buffer, int n ->
 						digest.update(buffer, 0, n)
