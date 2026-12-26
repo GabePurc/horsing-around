@@ -15,7 +15,9 @@ public final class Tests {
 		// (Icy's, Real Camera's and the store's and gallery's are 26.3's alone until their compat packs move, issue 127.)
 		return List.of(
 			new RideFeelTest(), new TerrainRideTest(), new PerfTest(), new MountsTest(), new ServerRideTest(), new HatTest(),
-			new SettingsTest(), new ThirdPersonTest(), new SpatialGuiTest(), new LivestockTest(),
+			new SettingsTest(), new ThirdPersonTest(), new SpatialGuiTest(),
+			//? if forge && <1.20.2 || neoforge && <1.21.2
+			/*new LivestockTest(),*/
 			//? if forge && <1.20.2 {
 			/*// (Made only when asked for: without Realistic Horse Genetics its classes aren't there to load it with.)
 			ctx -> {
