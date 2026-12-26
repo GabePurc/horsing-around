@@ -143,6 +143,7 @@ if (!compatPacks.isEmpty()) {
 		def dir = rootProject.layout.buildDirectory.dir("run/compat/${project.name}-${name}").get().asFile
 		def prepare = ext.prepareClientTestDir
 		def configs = pack.config ?: [:]
+		def reports = (project.findProperty("compatTests") ?: pack.tests).split(",").collect { "horsingaround-${it.trim()}-report.txt".toString() }
 		tasks.named("runCompat${name.capitalize()}") {
 			group = "verification"
 			usesService(compatGame)
@@ -156,6 +157,12 @@ if (!compatPacks.isEmpty()) {
 				configs.each { file, text -> new File(dir, "config/${file}").text = text }
 			}
 			project.ext.lightTestGame(it, dir)
+			doLast {
+				def missing = reports.findAll { !new File(dir, it).exists() }
+				if (!missing.isEmpty()) {
+					throw new GradleException("No report from ${missing.join(', ')}: those tests didn't run")
+				}
+			}
 		}
 		runCompat.configure { dependsOn "runCompat${name.capitalize()}" }
 	}

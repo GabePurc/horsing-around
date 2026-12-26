@@ -16,13 +16,14 @@ public final class Tests {
 		return List.of(
 			new RideFeelTest(), new TerrainRideTest(), new PerfTest(), new MountsTest(), new ServerRideTest(), new HatTest(),
 			new SettingsTest(), new ThirdPersonTest(), new SpatialGuiTest(), new LivestockTest(),
-			//? if forge && <1.20.2
+			//? if forge && <1.20.2 {
 			/*// (Made only when asked for: without Realistic Horse Genetics its classes aren't there to load it with.)
 			ctx -> {
 				if (System.getProperty("horsingaround.tests", "").contains("genetics")) {
 					new GeneticsTest().runTest(ctx);
 				}
-			},*/
+			},
+			*///?}
 			//? if >=26.3
 			new IcyFeaturesTest(), new RealCameraTest(), new GalleryTest(), new StoreMediaTest(),
 			new TestSummary()

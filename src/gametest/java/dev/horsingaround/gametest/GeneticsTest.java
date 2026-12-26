@@ -81,6 +81,8 @@ public final class GeneticsTest implements ClientGameTest {
 
 			section("Log");
 			final List<String> problems = watch.matching("horsingaround", "horse_colors", "sekelsta", "Exception", "moved wrongly", "moved too quickly", "was expected to be controlling");
+			// (Livestock Overhaul beside it: its loot tables and recipes for mods that aren't here don't load, without this mod too.)
+			problems.removeIf(line -> line.contains("dragnlivestock:") || line.contains(" tfc:"));
 			problems.forEach(line -> log("  %s", line));
 			check("no server corrections, exceptions or warnings from either mod", problems.isEmpty());
 			completed = true;
