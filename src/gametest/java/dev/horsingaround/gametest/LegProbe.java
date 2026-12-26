@@ -34,6 +34,9 @@ public final class LegProbe {
 	/** The same legs on Icy's Better Horses' models. */
 	private static final String[] ICY_LEGS = {"front_left_leg", "front_right_leg", "back_left_leg", "back_right_leg"};
 
+	/** Realistic Horse Genetics' model (Forge 1.20.1): its legs are three parts each, a neck and a head side by side. */
+	private static final String GENETICS_MODEL = "sekelsta.horse_colors.client.renderer.HorseGeneticModel";
+
 	private static volatile boolean armed;
 	/** A horse no one rides to measure instead (client side), or null for the ridden one. */
 	public static volatile AbstractHorse target;
@@ -153,7 +156,7 @@ public final class LegProbe {
 		//?} else {
 		/*if (horse == null || Math.abs(x - horse.getX()) > 1.0
 			|| Math.abs(z - horse.getZ()) > 1.0 || !(mc.getEntityRenderDispatcher().getRenderer(horse) instanceof LivingEntityRenderer<?, ?> renderer)
-			|| renderer.getModel() != model || !(model instanceof net.minecraft.client.model.HorseModel<?>) || horse.isBaby()) {
+			|| renderer.getModel() != model || !(model instanceof net.minecraft.client.model.HorseModel<?>) && !GENETICS_MODEL.equals(model.getClass().getName()) || horse.isBaby()) {
 			return;
 		}
 		*///?}
@@ -334,13 +337,30 @@ public final class LegProbe {
 		//?} elif >=1.21.2 {
 		/*return ((Model) model).root();
 		*///?} else {
-		/*final dev.horsingaround.gametest.mixin.HorseModelAccessor horse = (dev.horsingaround.gametest.mixin.HorseModelAccessor) model;
+		/*if (GENETICS_MODEL.equals(model.getClass().getName())) {
+			return new ModelPart(java.util.List.of(), Map.of("body", part(model, "body"), "neck", part(model, "neck"), "head", part(model, "head"),
+				"left_front_leg", part(model, "frontLeftLeg"), "right_front_leg", part(model, "frontRightLeg"),
+				"left_hind_leg", part(model, "backLeftThigh"), "right_hind_leg", part(model, "backRightThigh")));
+		}
+		final dev.horsingaround.gametest.mixin.HorseModelAccessor horse = (dev.horsingaround.gametest.mixin.HorseModelAccessor) model;
 		// (An adult's parts sit straight in the model's space: the root stand-in for them is left as it is.)
 		return new ModelPart(java.util.List.of(), Map.of("body", horse.horsingaroundtest$body(), "head_parts", horse.horsingaroundtest$headParts(),
 			"left_front_leg", horse.horsingaroundtest$leftFrontLeg(), "right_front_leg", horse.horsingaroundtest$rightFrontLeg(),
 			"left_hind_leg", horse.horsingaroundtest$leftHindLeg(), "right_hind_leg", horse.horsingaroundtest$rightHindLeg(), "tail", horse.horsingaroundtest$tail()));
 		*///?}
 	}
+
+	//? if <1.21.2 {
+	/*private static ModelPart part(final Object model, final String field) {
+		try {
+			final java.lang.reflect.Field f = model.getClass().getDeclaredField(field);
+			f.setAccessible(true);
+			return (ModelPart) f.get(model);
+		} catch (final ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+	*///?}
 
 	// A box's faces, each its corners (x, y, z in the model's pixels). Before 1.21.2 the faces are private (on NeoForge their
 	// classes too): made from the box's corners in turn, as vanilla makes them.

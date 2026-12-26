@@ -1125,7 +1125,7 @@ public final class RideFeelTest implements ClientGameTest {
 		check("dismounted", ctx.computeOnClient(mc -> mc.player.getVehicle() == null));
 		ctx.waitTicks(2);
 		check("unridden, it is vanilla size again (width, blocks)", ctx.computeOnClient(mc -> mc.level.getEntitiesOfClass(AbstractHorse.class, mc.player.getBoundingBox().inflate(4.0))
-			.stream().mapToDouble(h -> h.getBbWidth()).max().orElse(0.0)), 1.35, 1.45);
+			.stream().mapToDouble(h -> h.getBbWidth()).max().orElse(0.0)), TestHorse.WIDTH - 0.05, TestHorse.WIDTH + 0.05);
 		final CameraType camera = ctx.computeOnClient(mc -> mc.options.getCameraType());
 		check("camera restored to how it was before mounting (" + this.cameraBeforeMounting + ", now " + camera + ")", camera == this.cameraBeforeMounting);
 	}
@@ -2022,7 +2022,7 @@ public final class RideFeelTest implements ClientGameTest {
 			trace.append(String.format(Locale.ROOT, "%n    t%d body%+.3f fit%+.3f tilt%.1f cut%.2f gaps %+.3f %+.3f %+.3f %+.3f belly%.3f speed%.3f yaw%.0f", (int) now[0], body, now[2],
 				now[3], now[4], now[5], now[6], now[7], now[8], now[12], now[9], now[10]));
 		}
-		check("stopping, the body stays at its standing height (lowest against standing, blocks)", lowest, -0.03, 0.05);
+		check("stopping, the body stays at its standing height (lowest against standing, blocks)", lowest, -TestHorse.STOP_DIP, 0.05);
 		check("the hooves were measured as it stops (frames drawn)", drawn, 1.0, 1.0E6);
 		check("no hoof in the ground as it stops (most, blocks)", sunk, -0.08, 0.0);
 		check("stood still, the body is back at its standing height (blocks)", settled, -0.01, 0.01);

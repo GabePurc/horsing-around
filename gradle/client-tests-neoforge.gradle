@@ -21,7 +21,7 @@ sourceSets {
 		gametest.java.exclude 'dev/horsingaround/gametest/neoforge/**'
 	} else {
 		gametest.resources.exclude 'fabric.mod.json', 'META-INF/mods.toml', 'horsingaround-gametest-forge.mixins.json'
-		gametest.java.exclude 'dev/horsingaround/gametest/forge/**'
+		gametest.java.exclude 'dev/horsingaround/gametest/forge/**', 'dev/horsingaround/gametest/GeneticsTest.java'
 	}
 	// (26.3's alone until their compat packs move, issue 127: as on Fabric, client-tests.gradle.)
 	if (!sc.current.parsed.matches('>=26.3')) {
@@ -65,6 +65,33 @@ ext.prepareClientTestDir = { File dir ->
 }
 apply from: rootProject.layout.projectDirectory.file('gradle/client-tests-common.gradle')
 
+// Compatibility runs, as Fabric 26.3's (gradle/compat.gradle), for the horse mods that only run here: the tests with a pack
+// of mods in a dev game. ./gradlew :<node>:runCompat<Pack>, or runCompat --continue for all of them (one game at a time);
+// -PcompatTests and -PcompatSections change what runs. Reports and screenshots land in build/run/compat/<node>-<pack>/.
+// config: a mod's settings, written before the game starts (a mod fills in the rest).
+def compatPacks = [:]
+if (project.hasProperty("livestock_mods")) {
+	compatPacks.livestock = [mods: project.livestock_mods, tests: "livestock"]
+}
+if (forge) {
+	// (Its horses' stats come from their genes, and their size: off, or the tests' horses aren't the ones they ask for.)
+	compatPacks.genetics = [mods: "realistic-horse-genetics:${project.rhg_version}", tests: "genetics"]
+	compatPacks.geneticsRide = [mods: compatPacks.genetics.mods, tests: "mounts,server,ride", sections: "core,cuts", horse: "horse_colors:horse_felinoid",
+		config: ["horse_colors-common.toml": "[common]\n\tenableSizes = false\n[spawn]\n\tblockVanillaHorseSpawns = false\n\tblockVanillaDonkeySpawns = false\n[genetics]\n\tuseGeneticStats = false\n"]]
+	compatPacks.livestockGenetics = [mods: compatPacks.livestock.mods + "," + compatPacks.genetics.mods, tests: "livestock,genetics"]
+}
+compatPacks.each { name, pack ->
+	def mods = configurations.create("${name}CompatMods")
+	if (forge) {
+		// (Remapped, as every mod in a Forge 1.20.1 dev game: build.neoforge.gradle.)
+		obfuscation.createRemappingConfiguration(mods)
+	}
+	pack.mods.split(',').each { dependencies.add(forge ? "mod${name.capitalize()}CompatMods" : mods.name, "maven.modrinth:${it.trim()}") }
+	sourceSets.create("${name}Compat") {
+		runtimeClasspath = sourceSets.gametest.runtimeClasspath + mods
+	}
+}
+
 // (Forge for 1.20.1 has no list of mixin configs in mods.toml: the games are told the tests' on the command line.)
 def testMixinConfigs = ["horsingaround-gametest.mixins.json", "horsingaround-gametest-harness.mixins.json", "horsingaround-gametest-forge.mixins.json"]
 configure(forge ? legacyForge : neoForge) {
@@ -89,5 +116,47 @@ configure(forge ? legacyForge : neoForge) {
 		project.ext.testShards.each { name, shard ->
 			register("clientGameTest${name}") { testRun(it, "${testFolder}-${name.toLowerCase()}") }
 		}
+		compatPacks.each { name, pack ->
+			register("compat${name.capitalize()}") {
+				testRun(it, "compat/${project.name}-${name}")
+				sourceSet = sourceSets.named("${name}Compat")
+				systemProperty 'horsingaround.tests', (project.findProperty("compatTests") ?: pack.tests)
+				systemProperty 'horsingaround.sections', (project.findProperty("compatSections") ?: pack.sections ?: "")
+				systemProperty 'horsingaround.scenario', ''
+				if (pack.horse) {
+					systemProperty 'horsingaround.horse', pack.horse
+				}
+			}
+		}
+	}
+}
+
+// (The same slot as 26.3's packs, by its name: one game at a time over all of them.)
+abstract class ForgeCompatGame implements org.gradle.api.services.BuildService<org.gradle.api.services.BuildServiceParameters.None> {}
+if (!compatPacks.isEmpty()) {
+	def runCompat = tasks.register("runCompat") {
+		group = "verification"
+		description = "Runs the client tests with each pack of horse mods this loader has (use --continue)."
+	}
+	def compatGame = gradle.sharedServices.registerIfAbsent("compatGame", ForgeCompatGame) { maxParallelUsages = 1 }
+	compatPacks.each { name, pack ->
+		def dir = rootProject.layout.buildDirectory.dir("run/compat/${project.name}-${name}").get().asFile
+		def prepare = ext.prepareClientTestDir
+		def configs = pack.config ?: [:]
+		tasks.named("runCompat${name.capitalize()}") {
+			group = "verification"
+			usesService(compatGame)
+			doFirst {
+				// (A fresh folder each run, with the EULA the server test's dedicated server needs: client-tests-common.gradle.)
+				dir.deleteDir()
+				new File(dir, "config").mkdirs()
+				new File(dir, "natives").mkdirs()
+				new File(dir, "eula.txt").text = "eula=true\n"
+				prepare(dir)
+				configs.each { file, text -> new File(dir, "config/${file}").text = text }
+			}
+			project.ext.lightTestGame(it, dir)
+		}
+		runCompat.configure { dependsOn "runCompat${name.capitalize()}" }
 	}
 }
