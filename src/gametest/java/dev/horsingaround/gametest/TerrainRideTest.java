@@ -153,11 +153,13 @@ public final class TerrainRideTest implements ClientGameTest {
 		world.getConnection().waitForChunksRender();
 		server.runCommand("effect give @p minecraft:instant_health 1 10 true");
 		server.runCommand("effect give @p minecraft:saturation infinite 0 true");
-		server.runCommand("execute at @p run summon " + TestHorse.TYPE + " ~ ~ ~ {Tame:1b,Variant:2,Health:20f,"
+		// (No AI until the rider is on: left to itself a horse now and then rears, turns or wanders off its start.)
+		server.runCommand("execute at @p run summon " + TestHorse.TYPE + " ~ ~ ~ {Tame:1b,Variant:2,Health:20f,NoAI:1b,"
 			+ Versions.saddle() + "," + Versions.attributes("movement_speed", SPEED_ATTRIBUTE, "jump_strength", 0.7, "max_health", 20.0)
 			+ ",Tags:[\"" + TAG + "\"]}");
 		for (int attempt = 0; attempt < 10 && !ctx.computeOnClient(mc -> mc.player.getVehicle() instanceof AbstractHorse); attempt++) {
 			ctx.waitTicks(5);
+			server.runCommand("data merge entity @e[tag=" + TAG + ",limit=1] {NoAI:0b}");
 			server.runCommand("ride @p mount @e[tag=" + TAG + ",limit=1]");
 		}
 		if (!ctx.computeOnClient(mc -> mc.player.getVehicle() instanceof AbstractHorse)) {
