@@ -91,6 +91,11 @@ public abstract class AbstractHorseMixin extends Animal implements RideStateHold
 	public abstract double getCustomJump();
 	*///?}
 
+	//? if >=1.21.5 <1.21.6 {
+	/*@Shadow
+	private int standCounter;
+	*///?}
+
 	@Override
 	public RideState horsingaround$ride() {
 		RideState ride = this.horsingaround$ride;
@@ -272,6 +277,14 @@ public abstract class AbstractHorseMixin extends Animal implements RideStateHold
 			RideController.tickVisual((AbstractHorse) (Object) this, s);
 		} else if (this.level() instanceof ServerLevel level) {
 			Trample.tick((AbstractHorse) (Object) this, s, level);
+			//? if >=1.21.5 <1.21.6 {
+			/*// 1.21.5 times a rear only on the side that moves the horse, but starts it on the server: got on by a command or another
+			// mod mid-rear, or saddled mid-rear under its rider, the horse stayed up, and stuck there, until its rider got off.
+			if (narrow && this.standCounter > 0 && ++this.standCounter > 20) {
+				this.standCounter = 0;
+				((AbstractHorse) (Object) this).setStanding(false);
+			}
+			*///?}
 		}
 	}
 
