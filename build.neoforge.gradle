@@ -68,8 +68,12 @@ configurations {
 def epicFight = project.hasProperty("epicFight") && project.hasProperty("epic_fight_version")
 // -Picy: Icy's Better Horses in the smoke test and the mixin audit of the builds it ships for (icy_mods).
 def withIcy = project.hasProperty("icy") && project.hasProperty("icy_mods")
+// (Livestock Overhaul needs the newer Forge that Icy's does.)
+def withLivestock = project.hasProperty("livestock") && project.hasProperty("livestock_mods")
+// (The compatibility runs load each pack's mods themselves: gradle/client-tests-neoforge.gradle.)
+def compatRuns = gradle.startParameter.taskNames.any { it.contains("runCompat") }
 configure(modDev) {
-	version = forge ? "${mc}-${epicFight ? project.epic_fight_forge_version : withIcy ? project.icy_forge_version : project.forge_version}" : project.neoforge_version
+	version = forge ? "${mc}-${epicFight ? project.epic_fight_forge_version : withIcy || withLivestock || compatRuns ? project.icy_forge_version : project.forge_version}" : project.neoforge_version
 	addModdingDependenciesTo sourceSets.client
 
 	mods {
@@ -151,6 +155,10 @@ dependencies {
 	if (project.hasProperty("spatialGui") && project.hasProperty("spatial_gui_mods")) {
 		project.spatial_gui_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
 	}
+	// -Plivestock: DragN's Livestock Overhaul with the GeckoLib and Patchouli it needs (livestock_mods), in every game.
+	if (withLivestock) {
+		project.livestock_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
+	}
 	// -Pmusket: ewewukek's Musket Mod and the Cloth Config it needs (musket_mods), for a rider's aim (-Ptests=ride -Psections=hands).
 	if (project.hasProperty("musket") && project.hasProperty("musket_mods")) {
 		project.musket_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
@@ -159,9 +167,9 @@ dependencies {
 	if (forge) {
 		// Optional integration: Realistic Horse Genetics' horses ride, and its model gets the ride's legs (ride/Genetics).
 		modCompileOnly "maven.modrinth:realistic-horse-genetics:${project.rhg_version}"
-		// Dev-only: in every game (play, smoke test, mixin audit) unless -PnoGenetics, but never in the client tests' (they
-		// ride vanilla's horse, as on every build). It turns every vanilla horse into one of its own.
-		if (!project.hasProperty("noGenetics") && !gradle.startParameter.taskNames.any { it.contains("ClientGameTest") }) {
+		// Dev-only: in every game (play, smoke test, mixin audit) unless -PnoGenetics, but in the client tests' only with
+		// -Pgenetics (they ride vanilla's horse, as on every build). It turns every vanilla horse into one of its own.
+		if (project.hasProperty("genetics") || !project.hasProperty("noGenetics") && !compatRuns && !gradle.startParameter.taskNames.any { it.contains("ClientGameTest") }) {
 			modRuntimeOnly "maven.modrinth:realistic-horse-genetics:${project.rhg_version}"
 		}
 		// The refmaps (Mojang names to SRG) for the mixins, MixinExtras' injectors included. Forge for 1.20.1 has no
@@ -200,8 +208,8 @@ if (forge) {
 	// A name the annotation processor can't map is only a warning, and a mixin that misses in every player's game: an error here.
 	tasks.withType(JavaCompile).configureEach {
 		options.compilerArgs.add("-Werror")
-		// (Epic Fight's and Icy's games run on the newer Forge they ask for, which marks things this code needs on the jar's Forge for removal.)
-		if (epicFight || withIcy) {
+		// (Epic Fight's, Icy's and Livestock Overhaul's games run on the newer Forge they ask for, which marks things this code needs on the jar's Forge for removal.)
+		if (epicFight || withIcy || withLivestock || compatRuns) {
 			options.compilerArgs.add("-Xlint:-removal")
 		}
 	}

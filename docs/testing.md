@@ -17,11 +17,11 @@ and log warnings. They run on this project's harness (`gametest/harness`, from F
 
 Full runs: `./gradlew runClientGameTestParallel --continue` (every build; `:<version>:` for one) splits them into shards (`testShards`
 in `gradle/client-tests-common.gradle`, one alone with `runClientGameTest<Shard>`), two games at a time (`-PtestGames=N`), merges
-reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<loader>]/` for the rest) and lists failed checks. Only 26.3 runs `gallery`, `store` and the packs' tests.
+reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<loader>]/` for the rest) and lists failed checks.
 
 ### Choosing what runs
 
-- `-Ptests=ride,terrain,...`; also `gallery`, `perf`, `store` (below), which default runs leave out.
+- `-Ptests=ride,terrain,...`; also `perf` and 26.3's `gallery` and `store` (below), which default runs leave out.
 - `-Pscenario=<part of a name>`: one terrain scenario, or some lanes of `climbs` or `ways`
   (`tree|wall|long|alongside|pillar|row|forest|streets|ledge`).
 - `-Psections=<names>` for the ride test:
@@ -45,8 +45,7 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 
 ### Reading results
 
-- Failures: `grep -E 'FAIL|INCOMPLETE' build/run/clientGameTest/horsingaround-*-report.txt`.
-  Screenshots beside them.
+- Failures: `grep -E 'FAIL|INCOMPLETE' build/run/clientGameTest/horsingaround-*-report.txt`; screenshots beside them.
 - F3+B draws the ridden horse's box, line, heading, plan and look-ahead findings.
 - Test horses wear colour-coded legs (`src/gametest/debugpack`). `-PplainTextures` for real ones; `-PvanillaModel` for the plain
   model with no pack (Forge's games always: `docs/porting.md`). `LegProbe` measures the legs as drawn: judge leg work by its numbers and close shots.
@@ -68,7 +67,7 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 - `-Ptests=store`: films the README's clips and stills in a generated world (`StoreMediaTest`, `FilmCamera`; `-Pscenario=gaits,river`
   for some), with ATMOSPHERICS for the sky. `scripts/store-media.sh` turns them into `docs/media/`, as MP4 and animated WebP. Every
   client test run clears `build/run/clientGameTest`, so encode before the next run. Stills may use shaders; the user wants clips
-  without, which are easier to see. Modrinth uses the MP4s; GitHub and CurseForge the WebPs.
+  without, which are easier to see.
 - `-Psmooth=<folder>`, any client test run: how sharply each drawn part (body, tilt, lean, camera, legs) changes pace, by
   section (`SmoothProbe`); `-PsmoothDump=<names>` adds the frames round the hardest.
 - `-PshaderPack=<zip>`, any 26.3 client test run: Iris with that pack (its shadows come first only up to 1.21.11).
@@ -96,20 +95,23 @@ most players run the plain model.
 
 `./gradlew runCompat --continue` (26.3) runs tests in a production game per pack of popular mods (`compatPacks` in
 `gradle/compat.gradle`). Results: `build/run/compat/<pack>/`.
-Add a pack mod when a popular one appears. `-PcompatSections`, `-PcompatTests` change what runs. Play with a pack: `./gradlew playCompat<Pack>`,
+`-PcompatSections`, `-PcompatTests` change what runs. Play with a pack: `./gradlew playCompat<Pack>`,
 with worlds kept in `build/run/play/<pack>/`. Icy's boots onto a horse pulling a cart, Spatial GUI onto
-a saddled one (`PlayScene`; `-Pscene=wagon`, `horse`, `saddled`, or `none` to play normally; `-PsceneCheck=1` shoots and quits).
+a saddled one (`-Pscene=wagon`, `horse`, `saddled`, or `none`; `-PsceneCheck=1` shoots and quits).
 
 The `icys` pack rides an American Paint (`TestHorse`) through the horse tests, which must pass as on a vanilla horse;
 `MountsTest` also checks a Friesian under both riding styles and the breeds' traits. `IcyFeaturesTest` (`-PcompatTests=icy`) rides Icy's gear on
 this mod's riding; while working on carts, `-PcompatSections=` runs only some of it (names in `runTest`).
+
+Horse mods with no 26.3 build run in dev games on their own (`gradle/client-tests-neoforge.gradle`): `./gradlew :1.20.1-forge:runCompat`,
+`:1.21.1-neoforge:runCompat`, or one pack: `genetics`, `geneticsRide` (our ride tests on its horse), `livestock`, `livestockGenetics`.
 
 The `realcamera` pack rides first person over steps in each of Real Camera's modes (`RealCameraTest`). Leawind's Third Person
 stops at 26.2: `-Pleawind -Ptests=thirdperson` (Fabric 1.20.1, 1.21.1, 26.2).
 The `spatialgui` pack opens screens from the saddle (`SpatialGuiTest`, on the real clock Spatial GUI eases by); before 26.3,
 `-PspatialGui -Ptests=spatialgui`.
 
-Icy's features with only screens or keys aren't tested. Check by hand in `playCompatIcys`, on this mod's riding:
+Not tested, check by hand in `playCompatIcys`, on this mod's riding:
 
 - Command wheel (R), on a horse you look at and the one you ride.
 - Whistle (P); pressed while riding, it opens the info screen.
