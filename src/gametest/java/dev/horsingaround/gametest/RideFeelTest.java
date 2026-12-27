@@ -819,7 +819,9 @@ public final class RideFeelTest implements ClientGameTest {
 		check("tail settles after landing (radians)", Math.abs((double) ride(ctx, r -> r.tailLift(1.0F))), 0.0, 0.1);
 		final float tires = ride(ctx, r -> r.drainScale);
 		final float gallopDrain = (horseTick(ctx) - startTick) * RideTuning.STAMINA_DRAIN_GALLOP * tires;
-		check("jump stamina cost beyond gallop drain", staminaBefore - sample(ctx).stamina - gallopDrain, RideTuning.JUMP_STAMINA_COST - 0.02, RideTuning.JUMP_STAMINA_COST + 0.03);
+		// (Livestock's hardier breeds tire less by everything: RideState.effort, 1 for other horses.)
+		final float effort = ride(ctx, r -> r.effort);
+		check("jump stamina cost beyond gallop drain", (staminaBefore - sample(ctx).stamina) / effort - gallopDrain, RideTuning.JUMP_STAMINA_COST - 0.02, RideTuning.JUMP_STAMINA_COST + 0.03);
 		ctx.waitTicks(10);
 	}
 
@@ -830,7 +832,8 @@ public final class RideFeelTest implements ClientGameTest {
 		int tiredTicks = 0;
 		final int huffsBefore = ctx.computeOnClient(mc -> ((RideStateHolder) mc.player.getVehicle()).horsingaround$ride().huffs);
 		Sample s = sample(ctx);
-		while (!s.exhausted && ticks < 1200) {
+		final float effort = ride(ctx, r -> r.effort);
+		while (!s.exhausted && ticks < 1200 / effort) {
 			ctx.waitTick();
 			ticks++;
 			s = sample(ctx);
@@ -855,7 +858,7 @@ public final class RideFeelTest implements ClientGameTest {
 				ctx.computeOnClient(mc -> ((RideStateHolder) mc.player.getVehicle()).horsingaround$ride().animatedShakeFrames), 5, 100000);
 		}
 		check("horse becomes exhausted", s.exhausted);
-		check("gallop stamina lasts (seconds, incl. a jump earlier)", ticks / 20.0, 15.0, 30.0);
+		check("gallop stamina lasts (seconds, incl. a jump earlier)", ticks / 20.0, 15.0 / effort, 30.0 / effort);
 		check("exhausted horse drops to canter", s.gait == RideTuning.CANTER);
 		input.pressKey(o -> o.keySprint);
 		ctx.waitTicks(5);

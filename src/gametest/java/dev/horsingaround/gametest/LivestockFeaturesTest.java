@@ -52,7 +52,7 @@ import net.minecraft.world.phys.Vec3;
 public final class LivestockFeaturesTest implements ClientGameTest {
 	private static final String MOD = "dragnlivestock:";
 	private static final int GROUND = -60;
-	private static final List<String> SECTIONS = List.of("wagons", "tack", "hands", "breeding", "yields", "herds", "natural");
+	private static final List<String> SECTIONS = List.of("wagons", "tack", "hands", "breeding", "yields", "herds", "items", "natural");
 
 	private final List<String> report = new ArrayList<>();
 	private int failures;
@@ -81,6 +81,7 @@ public final class LivestockFeaturesTest implements ClientGameTest {
 				parts.put("breeding", () -> this.breeding(ctx, world));
 				parts.put("yields", () -> this.yields(ctx, world));
 				parts.put("herds", () -> this.herds(ctx, world));
+				parts.put("items", () -> this.items(ctx, world));
 				parts.forEach((name, part) -> {
 					if (part(name)) {
 						part.run();
@@ -525,6 +526,64 @@ public final class LivestockFeaturesTest implements ClientGameTest {
 			server.runCommand("kill @e[type=!player]");
 			ctx.waitTicks(3);
 		}
+	}
+
+	/** Every animal out of its spawn egg (its fish, bees and frogs too), and every food of its eaten. */
+	private void items(final ClientGameTestContext ctx, final TestSingleplayerContext world) {
+		this.log("== every spawn egg and every food");
+		final TestServerContext server = world.getServer();
+		final int x = this.place(ctx, world);
+		final List<String> eggs = new ArrayList<>();
+		final List<String> foods = new ArrayList<>();
+		for (final net.minecraft.world.item.Item item : BuiltInRegistries.ITEM) {
+			final String id = BuiltInRegistries.ITEM.getKey(item).toString();
+			if (id.startsWith(MOD)) {
+				if (item instanceof net.minecraft.world.item.SpawnEggItem) {
+					eggs.add(id);
+				} else if (food(item) && !(item instanceof net.minecraft.world.item.MilkBucketItem)) {
+					// (Its milk buckets count as food but don't feed: the game's own milk bucket never does.)
+					foods.add(id);
+				}
+			}
+		}
+		final StringBuilder left = new StringBuilder();
+		for (final String egg : eggs) {
+			server.runOnServer(s -> {
+				final ServerPlayer player = player(s);
+				player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item(egg)));
+				final BlockPos ground = new BlockPos(x, GROUND - 1, 0);
+				player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(ground), Direction.UP, ground, false)));
+			});
+			// (Long enough to be drawn and to think.)
+			ctx.waitTicks(10);
+			if (!server.computeOnServer(s -> near(s, x, e -> e instanceof Mob && typeOf(e).startsWith(MOD)) != null)) {
+				left.append(' ').append(egg);
+			}
+			server.runCommand("kill @e[type=!player]");
+			ctx.waitTicks(2);
+		}
+		this.check("each of " + eggs.size() + " spawn eggs brings its animal" + left, !eggs.isEmpty() && left.isEmpty());
+		final String uneaten = server.computeOnServer(s -> {
+			final ServerPlayer player = player(s);
+			final StringBuilder not = new StringBuilder();
+			for (final String id : foods) {
+				player.getFoodData().setFoodLevel(2);
+				new ItemStack(item(id)).finishUsingItem(player.level(), player);
+				if (player.getFoodData().getFoodLevel() <= 2) {
+					not.append(' ').append(id);
+				}
+			}
+			player.removeAllEffects();
+			return not.toString();
+		});
+		this.check("each of " + foods.size() + " foods feeds the player" + uneaten, !foods.isEmpty() && uneaten.isEmpty());
+	}
+
+	private static boolean food(final net.minecraft.world.item.Item item) {
+		//? if >=1.20.5 {
+		return new ItemStack(item).has(net.minecraft.core.component.DataComponents.FOOD);
+		//?} else
+		/*return item.isEdible();*/
 	}
 
 	/** A world as players make it: its animals live there in place of vanilla's, and one of its horses found there is ridden. */

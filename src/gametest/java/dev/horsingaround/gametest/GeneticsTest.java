@@ -58,6 +58,7 @@ public final class GeneticsTest implements ClientGameTest {
 		if (!System.getProperty("horsingaround.tests", "").contains("genetics")) {
 			return;
 		}
+		natural(ctx);
 		boolean completed = false;
 		try (LogWatch watch = LogWatch.begin();
 			TestSingleplayerContext world = ctx.worldBuilder()
@@ -82,6 +83,7 @@ public final class GeneticsTest implements ClientGameTest {
 			saved(ctx, input, world);
 			wild(ctx, input, world);
 			hills(ctx, input, world);
+			rest(ctx, world);
 
 			section("Log");
 			final List<String> problems = watch.matching("horsingaround", "horse_colors", "sekelsta", "Exception", "moved wrongly", "moved too quickly", "was expected to be controlling");
@@ -329,6 +331,105 @@ public final class GeneticsTest implements ClientGameTest {
 		check("the rider is still on her", ctx.computeOnClient(mc -> mc.player.getVehicle() != null));
 		shot(ctx, world, "foal");
 		dismount(ctx, input);
+	}
+
+	/** What needs no rider: a foal with lethal white, its potion brewed, its eggs, and the horses of a village's pens. */
+	private void rest(final ClientGameTestContext ctx, final TestSingleplayerContext world) {
+		final TestServerContext server = world.getServer();
+		section("Lethal white");
+		server.runCommand("kill @e[type=!player]");
+		final int x = summon(ctx, world, "horse_felinoid", horse -> {
+			horse.getGenome().setAllele(Gene.frame, 0, 1);
+			horse.getGenome().setAllele(Gene.frame, 1, 1);
+		});
+		ctx.waitTicks(400);
+		check("it doesn't live", !server.computeOnServer(s -> {
+			for (final Entity e : s.overworld().getAllEntities()) {
+				if (e.entityTags().contains("genetic_" + x) && e.isAlive()) {
+					return true;
+				}
+			}
+			return false;
+		}));
+
+		section("Brewing, eggs, village pens");
+		check("its infertility potion brews", server.computeOnServer(s -> {
+			for (final net.minecraft.world.item.alchemy.Potion potion : BuiltInRegistries.POTION) {
+				final ItemStack bottle = net.minecraft.world.item.alchemy.PotionUtils.setPotion(new ItemStack(item("minecraft:potion")), potion);
+				for (final net.minecraft.world.item.Item with : BuiltInRegistries.ITEM) {
+					final ItemStack made = net.minecraftforge.common.brewing.BrewingRecipeRegistry.getOutput(bottle, new ItemStack(with));
+					if (!made.isEmpty() && BuiltInRegistries.ITEM.getKey(made.getItem()).toString().equals(MOD + "infertility_potion")) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}));
+		for (final net.minecraft.world.item.Item egg : BuiltInRegistries.ITEM) {
+			final String id = BuiltInRegistries.ITEM.getKey(egg).toString();
+			if (id.startsWith(MOD) && egg instanceof net.minecraft.world.item.SpawnEggItem) {
+				server.runCommand("kill @e[type=!player]");
+				server.runOnServer(s -> {
+					final ServerPlayer player = s.getPlayerList().getPlayers().get(0);
+					final net.minecraft.core.BlockPos ground = new net.minecraft.core.BlockPos(x, GROUND - 1, 0);
+					player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(egg));
+					player.getMainHandItem().useOn(new net.minecraft.world.item.context.UseOnContext(player, InteractionHand.MAIN_HAND,
+						new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(ground), net.minecraft.core.Direction.UP, ground, false)));
+				});
+				ctx.waitTicks(10);
+				check(id + " brings " + horses(server), horses(server).startsWith(MOD));
+			}
+		}
+		for (int i = 1; i <= 5; i++) {
+			server.runCommand("kill @e[type=!player]");
+			server.runCommand(String.format(Locale.ROOT, "place template minecraft:village/common/animals/horses_%d %d %d 0", i, x, GROUND));
+			ctx.waitTicks(10);
+			final String there = horses(server);
+			check("village pen " + i + " has " + there, there.contains(MOD) && !there.contains("minecraft:"));
+		}
+		server.runCommand("kill @e[type=!player]");
+	}
+
+	private static String horses(final TestServerContext server) {
+		return server.computeOnServer(s -> {
+			final StringBuilder types = new StringBuilder();
+			for (final Entity e : s.overworld().getAllEntities()) {
+				types.append(e instanceof net.minecraft.world.entity.animal.horse.AbstractHorse ? BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()) + " " : "");
+			}
+			return types.toString();
+		});
+	}
+
+	/** Its horses live in a new world, in place of vanilla's (Livestock beside it puts its own there). */
+	private void natural(final ClientGameTestContext ctx) {
+		section("A natural world");
+		HorseConfig.SPAWN.convertVanillaHorses.set(false);
+		HorseConfig.SPAWN.convertVanillaDonkeys.set(false);
+		try (TestSingleplayerContext world = ctx.worldBuilder().setUseConsistentSettings(false).adjustSettings(settings -> {
+			settings.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE);
+			settings.setSeed("201");
+		}).create()) {
+			final TestServerContext server = world.getServer();
+			final StringBuilder all = new StringBuilder();
+			for (final String biome : new String[] {"plains", "savanna", "sunflower_plains"}) {
+				for (int far = 0; far < 3; far++) {
+					final int way = far;
+					server.runOnServer(s -> {
+						final var from = s.getPlayerList().getPlayers().get(0).blockPosition().offset(way * 600, 0, way * 600);
+						final var found = s.overworld().findClosestBiome3d(b -> b.unwrapKey().isPresent() && b.unwrapKey().get().toString().endsWith("minecraft:" + biome + "]"), from, 6400, 32, 64);
+						if (found != null) {
+							s.getPlayerList().getPlayers().get(0).teleportTo(found.getFirst().getX(), 140.0, found.getFirst().getZ());
+						}
+					});
+					ctx.waitTicks(100);
+					world.getConnection().waitForChunksRender();
+					all.append(horses(server));
+				}
+			}
+			log("  %s", all);
+			check("no vanilla horse or donkey lives there", !all.toString().contains("minecraft:"));
+			check("its own do, or Livestock's", all.toString().contains(MOD) || all.toString().contains("dragnlivestock:"));
+		}
 	}
 
 	/** What its horses do by themselves, by its settings: thrown by a monster, a rival driven off, vanilla's horses turned into its own, a foal grown, wild ones breeding. */
