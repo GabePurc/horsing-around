@@ -42,6 +42,8 @@ Each is a real fault, or a limit to set from the stride itself.
 - Icy's cart "room", "the rider's seat is well clear of the horse's hindquarters": a different breed's seat 0.4-1.5 instead of
   1.9-2.1 in 3 of 16 runs; perhaps read before the rider settles.
 - "Galloping at a 9-block drop, healthy": no health lost (target 0.5-1) once each in Icy's, 26.2-neoforge and 26.3-forge.
+- The animation pack's "the arm holds it to the eye" (spyglass): 0.024-0.062 against 0.05, failing over a third of runs; probably Not
+  Enough Animations still easing the arm, read 3 ticks in.
 - The legs' blend into their pose in the air (`AirLegs`) isn't tested: making it snap fails no check.
 
 ## Known issues
