@@ -224,10 +224,11 @@ public final class LivestockTest implements ClientGameTest {
 		check("to a gallop", ride(ctx, s -> s.gait) == RideTuning.GALLOP);
 		check("each gait is drawn with its own animation, at a natural rate" + wrong, wrong.isEmpty());
 		ModShots.side(ctx, world, "livestock_" + mount.name + "_gallop");
-		// (Left ctrl, its speed-up key, is the sprint key too.)
+		// (Left ctrl, its speed-up key, is the sprint key too. Pressed after it, its slow-down key would take that gait off again.)
+		check("its speed-up key gives it none of its own gaits", !itsGait(world, "look_" + x));
 		input.pressKey(InputConstants.Type.KEYBOARD.getOrCreate(LEFT_ALT));
 		ctx.waitTicks(5);
-		check("its speed keys give it none of its own gaits", !itsGait(world, "look_" + x));
+		check("nor does its slow-down key", !itsGait(world, "look_" + x));
 		check("its sprint bar is put away", ctx.computeOnClient(mc -> sprintBarHidden()));
 		final double from = ctx.computeOnClient(mc -> mc.player.getVehicle().getY());
 		input.pressKey(o -> o.keyJump);
