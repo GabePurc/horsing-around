@@ -2,6 +2,13 @@
 
 Each version's notes are written to paste straight into the store version pages.
 
+## 0.8.2
+
+Fixes horses that stopped dead on a slab with lava or powder snow under it.
+
+### Fixed
+- **Your horse no longer stops dead on a floor with something dangerous under it.** Riding over slabs, dirt paths or trapdoors with lava, magma or powder snow underneath, it now carries on, and steps up onto them too. Before, it froze in place until you jumped. It still stops short of a hazard with nothing over it.
+
 ## 0.8.1
 
 Fixes a crash on opening a world with MineColonies, and Icy's Better Horses on Forge and NeoForge, where you sat between your horse and the cart you were driving. Riders also look right with Epic Fight, ewewukek's Musket Mod and a spyglass, and Spatial GUI's screens open properly from the saddle.
