@@ -37,13 +37,11 @@ Each is a real fault, or a limit to set from the stride itself.
   `forest`). 1.21.5 trampled 0 of 4 chickens (once).
 - A game hung closing a world (26.2, once): client and server wait on each other (`ThreadingImpl`).
 - Icy's "up a 1-block step at a walk", no hoof in the step: -0.081 to -0.091 against -0.08 in a quarter of runs.
-- The nautilus in a pack rides little at times (limit 0.4): 0.54 in the horses pack; in Icy's 0.945 or 2.258, the low one more
-  often on the frame clock; about 3.7 with no pack.
+- The nautilus in a pack rides little at times (limit 0.4): 0.54 in the horses pack; in Icy's 0.945 or 2.258.
 - Icy's cart "room", "the rider's seat is well clear of the horse's hindquarters": a different breed's seat 0.4-1.5 instead of
   1.9-2.1 in 3 of 16 runs; perhaps read before the rider settles.
 - "Galloping at a 9-block drop, healthy": no health lost (target 0.5-1) once each in Icy's, 26.2-neoforge and 26.3-forge.
-- The animation pack's "the arm holds it to the eye" (spyglass): 0.024-0.062 against 0.05, failing over a third of runs; probably Not
-  Enough Animations still easing the arm, read 3 ticks in.
+- Animation pack, spyglass "the arm holds it to the eye": 0.024-0.062 against 0.05, half of runs.
 - The legs' blend into their pose in the air (`AirLegs`) isn't tested: making it snap fails no check.
 
 ## Known issues
