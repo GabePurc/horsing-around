@@ -8,6 +8,7 @@ import dev.horsingaround.ride.RideState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,6 +34,9 @@ public abstract class BhHorseModelMixin {
 	/** Where the saddle sits: this far above the body's pivot, model pixels (where Icy's own models seat the rider). */
 	@Unique
 	private static final float SADDLE_UP = 5.0F;
+	/** The most a leg stays out over the back (pixels): some breeds stand with a hind leg this much out, and Icy's own steps up have it out further. */
+	@Unique
+	private static final float OUT_MOST = 0.5F;
 
 	@Shadow(remap = false)
 	@Final
@@ -120,10 +124,10 @@ public abstract class BhHorseModelMixin {
 			ride.bodyTop = measured;
 		}
 		final float back = ride.bodyTop;
-		final float frontLeft = Math.max(Legs.out(this.frontLeftLeg, this.body, back), -Legs.UNDER_BACK);
-		final float frontRight = Math.max(Legs.out(this.frontRightLeg, this.body, back), -Legs.UNDER_BACK);
-		final float backLeft = Math.max(Legs.out(this.backLeftLeg, this.body, back), -Legs.UNDER_BACK);
-		final float backRight = Math.max(Legs.out(this.backRightLeg, this.body, back), -Legs.UNDER_BACK);
+		final float frontLeft = Mth.clamp(Legs.out(this.frontLeftLeg, this.body, back), -Legs.UNDER_BACK, OUT_MOST);
+		final float frontRight = Mth.clamp(Legs.out(this.frontRightLeg, this.body, back), -Legs.UNDER_BACK, OUT_MOST);
+		final float backLeft = Mth.clamp(Legs.out(this.backLeftLeg, this.body, back), -Legs.UNDER_BACK, OUT_MOST);
+		final float backRight = Mth.clamp(Legs.out(this.backRightLeg, this.body, back), -Legs.UNDER_BACK, OUT_MOST);
 		AnimatedHorseModel.legs(
 			this.rootPart, 16.0F / this.rootPart.yScale, this.frontLeftLeg, this.frontRightLeg, this.backLeftLeg, this.backRightLeg, ride, partialTicks
 		);
