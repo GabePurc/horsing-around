@@ -24,7 +24,7 @@ sourceSets {
 		gametest.java.exclude 'dev/horsingaround/gametest/forge/**', 'dev/horsingaround/gametest/GeneticsTest.java'
 	}
 	if (!project.hasProperty("livestock_mods")) {
-		gametest.java.exclude 'dev/horsingaround/gametest/LivestockTest.java', 'dev/horsingaround/gametest/GeoLegProbe.java', 'dev/horsingaround/gametest/mixin/GeoLegProbeMixin.java'
+		gametest.java.exclude 'dev/horsingaround/gametest/LivestockTest.java', 'dev/horsingaround/gametest/LivestockFeaturesTest.java', 'dev/horsingaround/gametest/GeoLegProbe.java', 'dev/horsingaround/gametest/mixin/GeoLegProbeMixin.java'
 	}
 	// (26.3's alone until their compat packs move, issue 127: as on Fabric, client-tests.gradle.)
 	if (!sc.current.parsed.matches('>=26.3')) {

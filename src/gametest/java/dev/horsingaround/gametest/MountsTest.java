@@ -104,6 +104,14 @@ public final class MountsTest implements ClientGameTest {
 			section("The server handshake");
 			check("the client knows singleplayer's server runs the mod", ctx.computeOnClient(mc -> ServerRules.present));
 
+			hills(ctx, input, world);
+			taming(ctx, input, world);
+			// (-Psections=hills or -PcompatSections=hills: only these two.)
+			if (System.getProperty("horsingaround.sections", "").contains("hills")) {
+				completed = true;
+				TestSummary.failed(this.failures, "horsingaround-mounts-report.txt");
+				return;
+			}
 			for (final Mount mount : HORSES) {
 				horseFamily(ctx, input, world, mount);
 			}
@@ -140,6 +148,71 @@ public final class MountsTest implements ClientGameTest {
 	}
 
 	// ---- The horse family: the new controls ----
+
+	/** Trotted and galloped up and down hills, the tops of the legs stay inside the body: vanilla's shapes, and Icy's breeds with its mod. */
+	private void hills(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Hills: no leg out through the back");
+		final List<String> kinds = new ArrayList<>(IcyCompat.LOADED ? List.of() : List.of("horse", "donkey", "mule"));
+		if (IcyCompat.LOADED) {
+			for (final String breed : new String[] {"icelandic_horse", "arabian_horse", "haflinger_horse", "shire_horse", "belgian_horse", "american_paint_horse"}) {
+				kinds.add(IcyCompat.MOD_ID + ":" + breed);
+			}
+		}
+		for (final String kind : kinds) {
+			for (final int gait : new int[] {RideTuning.TROT, RideTuning.GALLOP}) {
+				mount(ctx, world, new Mount(kind, "Tame:1b," + SADDLE, null, Arena.GROUND), nextLane());
+				HillRide.over(ctx, world, gait, "hill_" + kind.substring(kind.indexOf(':') + 1), this::check);
+				dismount(ctx, input);
+			}
+		}
+	}
+
+	/** Mounted untamed by hand, without a saddle: through its rearing and bucking the rider sits on the back, not in it. */
+	private void taming(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Taming: the rider stays on the back");
+		final TestServerContext server = world.getServer();
+		server.runCommand("clear @p");
+		for (final String kind : IcyCompat.LOADED ? new String[] {IcyCompat.MOD_ID + ":icelandic_horse", IcyCompat.MOD_ID + ":shire_horse"} : new String[] {"horse", "donkey", "mule"}) {
+			for (final boolean tame : new boolean[] {true, false}) {
+				final int x = nextLane();
+				final String tag = "tame_" + x;
+				final String name = kind.substring(kind.indexOf(':') + 1) + (tame ? ", tame" : ", untamed");
+				server.runCommand(String.format(Locale.ROOT, "tp @p %d %d 6 180 10", x, GROUND));
+				ctx.waitTicks(5);
+				world.getConnection().waitForChunksRender();
+				server.runCommand(String.format(Locale.ROOT, "summon %s %d.5 %d 3.5 {Tame:%db,Rotation:[180f,0f],Tags:[\"%s\"]}", kind.contains(":") ? kind : "minecraft:" + kind, x, GROUND, tame ? 1 : 0, tag));
+				ctx.waitTicks(10);
+				ctx.runOnClient(mc -> LegProbe.arm(true));
+				int mounted = 0;
+				for (int tick = 0; tick < 100; tick++) {
+					if (ctx.computeOnClient(mc -> mc.player.getVehicle() == null)) {
+						server.runOnServer(s -> {
+							for (final Entity e : s.overworld().getAllEntities()) {
+								if (e.entityTags().contains(tag)) {
+									s.getPlayerList().getPlayers().get(0).startRiding(e);
+									return;
+								}
+							}
+						});
+					} else {
+						mounted++;
+					}
+					ctx.waitTick();
+					if (tick == 30) {
+						ModShots.side(ctx, world, tag + "_" + kind.substring(kind.indexOf(':') + 1));
+					}
+				}
+				check(name + ": ridden (ticks)", mounted, 20.0, 100.0);
+				check(name + ": the rider isn't in its back (frames)", ctx.computeOnClient(mc -> LegProbe.sunkFrames), 0.0, 2.0);
+				check("...nor off it (blocks)", ctx.computeOnClient(mc -> LegProbe.sunkLeast), -0.55, 0.3);
+				log("  (the back %.2f to %.2f blocks above their seat)", ctx.computeOnClient(mc -> LegProbe.sunkLeast), ctx.computeOnClient(mc -> LegProbe.sunkMost));
+				ctx.runOnClient(mc -> LegProbe.arm(false));
+				server.runCommand("ride @p dismount");
+				server.runCommand("kill @e[tag=" + tag + "]");
+				ctx.waitTicks(5);
+			}
+		}
+	}
 
 	private void horseFamily(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final Mount mount) {
 		section("Riding a " + mount.id + " (new controls)");

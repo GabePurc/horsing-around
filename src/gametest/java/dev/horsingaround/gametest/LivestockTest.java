@@ -2,6 +2,7 @@ package dev.horsingaround.gametest;
 
 import com.dragn0007.dragnlivestock.client.event.LivestockOverhaulClientEvent;
 import com.dragn0007.dragnlivestock.entities.util.AbstractOMount;
+import com.dragn0007.dragnlivestock.util.LivestockOverhaulClientConfig;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.horsingaround.HorsingAround;
 import dev.horsingaround.Platform;
@@ -12,8 +13,10 @@ import dev.horsingaround.gametest.harness.context.TestDedicatedServerConnection;
 import dev.horsingaround.gametest.harness.context.TestDedicatedServerContext;
 import dev.horsingaround.gametest.harness.context.TestServerContext;
 import dev.horsingaround.gametest.harness.context.TestSingleplayerContext;
+import dev.horsingaround.gametest.harness.screenshot.TestScreenshotOptions;
 import dev.horsingaround.net.ServerRules;
 import dev.horsingaround.ride.HorseConfig;
+import dev.horsingaround.ride.LivestockCompat;
 import dev.horsingaround.ride.RideState;
 import dev.horsingaround.ride.RideStateHolder;
 import dev.horsingaround.ride.RideTuning;
@@ -21,8 +24,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Function;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -92,13 +98,30 @@ public final class LivestockTest implements ClientGameTest {
 		new Mount("llama", "o_llama", "")
 	);
 
+
+	/** The shapes to try: all, or those the sections name (-PcompatSections=hills,shetland,welsh). */
+	private static List<Mount> shapes() {
+		final List<Mount> named = System.getProperty("horsingaround.sections", "").isEmpty() ? List.of() : SHAPES.stream().filter(mount -> part(mount.name.replace(' ', '_'))).toList();
+		return named.isEmpty() ? SHAPES : named;
+	}
+
+	/** One of each shape of model this mod rides: small, light, heavy, tall, each kind of mule. */
+	private static final List<Mount> SHAPES = List.of(
+		new Mount("mustang", "o_horse", "Breed:0,"), new Mount("shire", "o_horse", "Breed:12,"), new Mount("percheron", "o_horse", "Breed:14,"),
+		new Mount("shetland", "o_horse", "Breed:19,"), new Mount("welsh", "o_horse", "Breed:15,"), new Mount("thoroughbred", "o_horse", "Breed:4,"),
+		new Mount("undead", "o_horse", "Breed:0,Undead:1b,"), new Mount("unicorn", "unicorn", ""), new Mount("donkey", "o_donkey", ""),
+		new Mount("mule", "o_mule", "Breed:0,"), new Mount("mini mule", "o_mule", "Breed:1,"), new Mount("draft mule", "o_mule", "Breed:2,")
+	);
+
 	@Override
 	public void runTest(final ClientGameTestContext ctx) {
 		if (!System.getProperty("horsingaround.tests", "").contains("livestock")) {
 			return;
 		}
 		boolean completed = false;
-		onServer(ctx);
+		if (part("server")) {
+			onServer(ctx);
+		}
 		try (LogWatch watch = LogWatch.begin();
 			TestSingleplayerContext world = ctx.worldBuilder()
 				.adjustSettings(settings -> settings.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE))
@@ -107,17 +130,26 @@ public final class LivestockTest implements ClientGameTest {
 			server.runCommand("time set noon");
 			server.runCommand(Versions.rule("spawn_mobs") + " false");
 			world.getConnection().waitForChunksRender();
-			for (final Mount mount : MOUNTS) {
-				look(ctx, world, mount);
-			}
-			itsRiding(ctx, world);
-			endurance(ctx, world);
-			legs(ctx, world);
-			emotes(ctx, world);
-			unicorns(ctx, world);
-			twoRiders(ctx, world);
-			replaced(ctx, world);
-			cart(ctx, world);
+			final Map<String, Runnable> parts = new LinkedHashMap<>();
+			parts.put("mounts", () -> MOUNTS.forEach(mount -> look(ctx, world, mount)));
+			parts.put("switch", () -> itsRiding(ctx, world));
+			parts.put("taming", () -> taming(ctx, world));
+			parts.put("endurance", () -> endurance(ctx, world));
+			parts.put("hud", () -> hud(ctx, world));
+			parts.put("stats", () -> stats(ctx, world));
+			parts.put("legs", () -> legs(ctx, world));
+			parts.put("hills", () -> hills(ctx, world));
+			parts.put("breeds", () -> breeds(ctx, world));
+			parts.put("emotes", () -> emotes(ctx, world));
+			parts.put("unicorns", () -> unicorns(ctx, world));
+			parts.put("riders", () -> twoRiders(ctx, world));
+			parts.put("replaced", () -> replaced(ctx, world));
+			parts.put("cart", () -> cart(ctx, world));
+			parts.forEach((name, part) -> {
+				if (part(name)) {
+					part.run();
+				}
+			});
 			problems(watch);
 			completed = true;
 		} finally {
@@ -128,6 +160,12 @@ public final class LivestockTest implements ClientGameTest {
 			writeReport();
 		}
 		TestSummary.failed(this.failures, "horsingaround-livestock-report.txt");
+	}
+
+	/** Whether this part runs (-PcompatSections=taming,hills runs only those). */
+	private static boolean part(final String name) {
+		final String sections = System.getProperty("horsingaround.sections", "");
+		return sections.isEmpty() || Arrays.asList(sections.split(",")).contains(name);
 	}
 
 	private void look(final ClientGameTestContext ctx, final TestSingleplayerContext world, final Mount mount) {
@@ -237,7 +275,7 @@ public final class LivestockTest implements ClientGameTest {
 		input.pressKey(InputConstants.Type.KEYBOARD.getOrCreate(LEFT_ALT));
 		ctx.waitTicks(5);
 		check("nor does its slow-down key", !itsGait(world, "look_" + x));
-		check("its sprint bar is put away", ctx.computeOnClient(mc -> sprintBarHidden()));
+		check("its sprint bar is there", !ctx.computeOnClient(mc -> sprintBarHidden()));
 		final double from = ctx.computeOnClient(mc -> mc.player.getVehicle().getY());
 		input.pressKey(o -> o.keyJump);
 		double highest = 0.0;
@@ -308,7 +346,6 @@ public final class LivestockTest implements ClientGameTest {
 		ctx.waitTicks(30);
 		check("its speed-up key works", speed(ctx), walk + 0.02, 2.5);
 		check("by a gait of its own", itsGait(world, "switch"));
-		check("its sprint bar is back", !ctx.computeOnClient(mc -> sprintBarHidden()));
 		pick(ctx, world, HorseConfig.LivestockRidingStyle.HORSING_AROUND);
 		check("switched back, this mod rides it again, on both sides", managed(ctx) && managedOnServer(world, "switch"));
 		check("with its gait dropped", !itsGait(world, "switch"));
@@ -325,24 +362,151 @@ public final class LivestockTest implements ClientGameTest {
 		ctx.waitTicks(5);
 	}
 
-	/** How fast a gallop tires each kind of breed, in the order its own sprint timer has them. */
-	private void endurance(final ClientGameTestContext ctx, final TestSingleplayerContext world) {
-		log("== endurance by breed");
-		final String[] kinds = {"warmblood", "stock", "draft", "pony", "racing"};
-		final int[] breeds = {2, 0, 12, 19, 4};
-		final float[] drain = new float[kinds.length];
-		boolean ordered = true;
-		for (int i = 0; i < kinds.length; i++) {
+	/** Livestock Overhaul's own bars over the hotbar on the horses this mod rides, telling its stamina. */
+	private void hud(final ClientGameTestContext ctx, final TestSingleplayerContext world) {
+		log("== its sprint bar on this mod's riding");
+		final TestInput input = ctx.getInput();
+		world.getServer().runCommand("gamemode survival @p");
+		LivestockOverhaulClientConfig.HORSE_SPRINT_TIMER.set(true);
+		for (final Mount mount : List.of(new Mount("mustang", "o_horse", "Breed:0,"), new Mount("donkey", "o_donkey", ""), new Mount("draft mule", "o_mule", "Breed:2,"), new Mount("unicorn", "unicorn", ""))) {
 			final int x = place(ctx, world);
-			summon(ctx, world, "o_horse", "Breed:" + breeds[i] + ",", x, "0.5", kinds[i]);
-			drain[i] = ride(ctx, s -> s.drainScale);
-			log("  %s: tires x%.2f", kinds[i], drain[i]);
-			ordered &= i == 0 || drain[i] > drain[i - 1] + 0.05F;
+			summon(ctx, world, mount.id, mount.data, x, "0.5", "hud_" + x);
+			check(mount.name + ": its sprint bar isn't kept off the screen", !ctx.computeOnClient(mc -> sprintBarHidden()));
+			input.lookAt(180.0F, 10.0F);
+			input.holdKey(o -> o.keyUp);
+			for (int i = 0; i < 3; i++) {
+				input.pressKey(o -> o.keySprint);
+				ctx.waitTicks(5);
+			}
+			final StringBuilder off = new StringBuilder();
+			for (final float share : new float[] {0.95F, 0.75F, 0.5F, 0.2F, 0.01F}) {
+				ctx.runOnClient(mc -> ((RideStateHolder) mc.player.getVehicle()).horsingaround$ride().stamina = share);
+				ctx.waitTicks(3);
+				final float[] told = ctx.computeOnClient(mc -> new float[] {
+					((RideStateHolder) mc.player.getVehicle()).horsingaround$ride().stamina, (float) sprint(mc.player.getVehicle(), "sprintTick") / ((LivestockCompat.Mount) mc.player.getVehicle()).horsingaround$sprintTime()
+				});
+				if (Math.abs(told[0] - told[1]) > 0.002F) {
+					off.append(String.format(Locale.ROOT, " %.3f for %.3f", told[1], told[0]));
+				}
+				if (mount.name.equals("mustang") || share == 0.5F) {
+					ctx.takeScreenshot(TestScreenshotOptions.of(String.format(Locale.ROOT, "livestock_hud_%s_%02d", mount.name, Math.round(share * 100))).withSize(960, 720));
+				}
+			}
+			check(mount.name + ": its sprint timer is the ride's stamina" + off, off.isEmpty());
+			input.releaseKey(o -> o.keyUp);
+			ctx.waitTicks(20);
 			getOff(ctx);
 		}
-		check("each kind tires faster than the last", ordered);
-		check("the least enduring as any horse does", drain[4], 0.99, 1.01);
-		check("the most enduring by about two thirds of that", drain[0], 0.6, 0.7);
+		LivestockOverhaulClientConfig.HORSE_SPRINT_TIMER.set(false);
+		world.getServer().runCommand("gamemode creative @p");
+	}
+
+	/** One of its public numbers (each of its mounts has its own copy). */
+	private static int sprint(final Entity horse, final String field) {
+		try {
+			return horse.getClass().getField(field).getInt(horse);
+		} catch (final ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** A gallop lasts as long as Livestock Overhaul has each kind of breed sprint, by its setting. */
+	private void endurance(final ClientGameTestContext ctx, final TestSingleplayerContext world) {
+		log("== endurance by breed");
+		final TestInput input = ctx.getInput();
+		final Mount[] kinds = {
+			new Mount("warmblood", "o_horse", "Breed:2,"), new Mount("stock", "o_horse", "Breed:0,"), new Mount("draft", "o_horse", "Breed:12,"), new Mount("pony", "o_horse", "Breed:19,"),
+			new Mount("racing", "o_horse", "Breed:4,"), new Mount("donkey", "o_donkey", ""), new Mount("mule", "o_mule", "Breed:0,"), new Mount("draft mule", "o_mule", "Breed:2,")
+		};
+		final int[] seconds = {105, 85, 65, 55, 45, 45, 85, 65};
+		check("the server's setting for it reaches the client (seconds)", ctx.computeOnClient(mc -> ServerRules.livestockSprint / 20.0), 45.0, 45.0);
+		for (int i = 0; i < kinds.length; i++) {
+			final int x = place(ctx, world);
+			summon(ctx, world, kinds[i].id, kinds[i].data, x, "0.5", "endure_" + x);
+			gallop(ctx);
+			final float before = ride(ctx, s -> s.stamina);
+			ctx.waitTicks(40);
+			final double lasts = 2.0 / (before - ride(ctx, s -> s.stamina));
+			check(kinds[i].name + ": a full gallop lasts as long as its sprint (seconds)", lasts, seconds[i] - 2.0, seconds[i] + 2.0);
+			final float full = ride(ctx, s -> s.stamina);
+			input.pressKey(o -> o.keyJump);
+			ctx.waitTicks(3);
+			check("...and a jump tires it by as much less than a plain horse (stamina)", full - ride(ctx, s -> s.stamina), 0.02 * 28.0 / seconds[i], 0.06 * 28.0 / seconds[i] + 0.004);
+			input.releaseKey(o -> o.keyUp);
+			ctx.waitTicks(40);
+			getOff(ctx);
+		}
+		// (A dedicated server's setting, sent to the client on joining.)
+		ctx.runOnClient(mc -> ServerRules.livestockSprint = 90 * 20);
+		final int x = place(ctx, world);
+		summon(ctx, world, "o_horse", "Breed:4,", x, "0.5", "endure_set");
+		ctx.waitTicks(3);
+		check("a server's own setting is the one it lasts by (seconds)", ctx.computeOnClient(mc -> ((LivestockCompat.Mount) mc.player.getVehicle()).horsingaround$sprintTime() / 20.0), 90.0, 90.0);
+		ctx.runOnClient(mc -> ServerRules.livestockSprint = 45 * 20);
+		getOff(ctx);
+	}
+
+	/** From the saddle to a full gallop north. */
+	private static void gallop(final ClientGameTestContext ctx) {
+		final TestInput input = ctx.getInput();
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		ctx.waitTicks(10);
+		for (int i = 0; i < 8 && ride(ctx, s -> s.gait) < RideTuning.GALLOP; i++) {
+			input.pressKey(o -> o.keySprint);
+			ctx.waitTicks(4);
+		}
+		ctx.waitTicks(40);
+	}
+
+	/** Two horses of one breed, each with its own numbers: how fast and how high each goes by this mod's riding and by its own. */
+	private void stats(final ClientGameTestContext ctx, final TestSingleplayerContext world) {
+		log("== each horse's own numbers");
+		final TestInput input = ctx.getInput();
+		final double[][] horses = {{0.18, 0.5, 40.0}, {0.27, 0.95, 70.0}};
+		for (final HorseConfig.LivestockRidingStyle style : HorseConfig.LivestockRidingStyle.values()) {
+			pick(ctx, world, style);
+			final double[][] rode = new double[2][3];
+			for (int i = 0; i < 2; i++) {
+				final int x = place(ctx, world);
+				final String tag = "stats_" + x;
+				final double[] own = horses[i];
+				summon(ctx, world, "o_horse", "Breed:0,", x, "0.5", tag);
+				world.getServer().runOnServer(s -> {
+					final LivingEntity horse = (LivingEntity) tagged(s, tag);
+					horse.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(own[0]);
+					horse.getAttribute(Attributes.JUMP_STRENGTH).setBaseValue(own[1]);
+					horse.getAttribute(Attributes.MAX_HEALTH).setBaseValue(own[2]);
+					horse.setHealth((float) own[2]);
+				});
+				ctx.waitTicks(3);
+				gallop(ctx);
+				rode[i][0] = speed(ctx);
+				input.releaseKey(o -> o.keyUp);
+				ctx.waitTicks(40);
+				final double from = ctx.computeOnClient(mc -> mc.player.getVehicle().getY());
+				// (Its own riding jumps on letting go, this mod's on the press.)
+				input.holdKey(o -> o.keyJump);
+				double highest = 0.0;
+				for (int tick = 0; tick < 45; tick++) {
+					ctx.waitTick();
+					if (tick == 12) {
+						input.releaseKey(o -> o.keyJump);
+					}
+					highest = Math.max(highest, ctx.computeOnClient(mc -> mc.player.getVehicle().getY()) - from);
+				}
+				rode[i][1] = highest;
+				rode[i][2] = ctx.computeOnClient(mc -> ((LivingEntity) mc.player.getVehicle()).getMaxHealth());
+				getOff(ctx);
+			}
+			log("  %s: %.3f and %.3f blocks/tick (x%.2f), jumps %.2f and %.2f blocks, health %.0f and %.0f", style, rode[0][0], rode[1][0], rode[1][0] / rode[0][0], rode[0][1], rode[1][1], rode[0][2], rode[1][2]);
+			if (style == HorseConfig.LivestockRidingStyle.HORSING_AROUND) {
+				check("a horse half again as fast gallops half again as fast (times)", rode[1][0] / rode[0][0], 1.4, 1.6);
+				check("one that jumps higher does (blocks more)", rode[1][1] - rode[0][1], 0.5, 6.0);
+				check("each keeps its own health", rode[0][2] == 40.0 && rode[1][2] == 70.0);
+			}
+		}
+		pick(ctx, world, HorseConfig.LivestockRidingStyle.HORSING_AROUND);
 	}
 
 	/** Each shape of model with its front hooves on a half block and its hind ones on the ground: tilted, every hoof on what is under it. */
@@ -373,6 +537,75 @@ public final class LivestockTest implements ClientGameTest {
 			ModShots.side(ctx, world, "livestock_" + mount.name + "_step");
 			getOff(ctx);
 		}
+	}
+
+	/** Every shape of model (one breed for each) up and down a hill of full blocks and one of stairs: its legs stay inside its body, none out through its back. */
+	private void hills(final ClientGameTestContext ctx, final TestSingleplayerContext world) {
+		log("== up and down hills");
+		for (final Mount mount : shapes()) {
+			for (final int gait : new int[] {RideTuning.TROT, RideTuning.GALLOP}) {
+				final int x = place(ctx, world);
+				summon(ctx, world, mount.id, mount.data, x, "0.5", "hills_" + x);
+				HillRide.over(ctx, world, gait, "livestock_hill_" + mount.name.replace(' ', '_'), this::check);
+				getOff(ctx);
+			}
+		}
+	}
+
+	/** Every one of its breeds, galloped over the hills by this mod's riding. */
+	private void breeds(final ClientGameTestContext ctx, final TestSingleplayerContext world) {
+		log("== every breed");
+		for (int breed = 0; breed < 30; breed++) {
+			final int x = place(ctx, world);
+			summon(ctx, world, "o_horse", "Breed:" + breed + ",", x, "0.5", "breed_" + x);
+			check("breed " + breed + " rides this mod's way", ctx.computeOnClient(mc -> mc.player.getVehicle() instanceof RideStateHolder h && h.horsingaround$managed()));
+			HillRide.over(ctx, world, RideTuning.GALLOP, "livestock_breed_" + breed, this::check);
+			getOff(ctx);
+		}
+	}
+
+	/** Mounted by hand, untamed and bareback, through its bucking: by this mod's riding and by its own; against standing tamed under each. */
+	private void taming(final ClientGameTestContext ctx, final TestSingleplayerContext world) {
+		log("== taming");
+		world.getServer().runCommand("clear @p");
+		for (final HorseConfig.LivestockRidingStyle style : HorseConfig.LivestockRidingStyle.values()) {
+			pick(ctx, world, style);
+			for (final Mount mount : shapes()) {
+				for (final boolean tame : new boolean[] {true, false}) {
+					final int x = place(ctx, world);
+					final String tag = "tame_" + x;
+					world.getServer().runCommand(String.format(Locale.ROOT, "summon %s%s %d.5 %d 3.5 {%sTame:%db,Rotation:[180f,0f],Tags:[\"%s\"]}", MOD, mount.id, x, GROUND, mount.data, tame ? 1 : 0, tag));
+					ctx.waitTicks(10);
+					ctx.runOnClient(mc -> LegProbe.arm(true));
+					for (int tick = 0; tick < 60; tick++) {
+						if (ctx.computeOnClient(mc -> mc.player.getVehicle() == null)) {
+							byHand(world, tag);
+						}
+						ctx.waitTick();
+						if (tick == 20 && style == HorseConfig.LivestockRidingStyle.HORSING_AROUND) {
+							ModShots.side(ctx, world, "livestock_" + (tame ? "tame_" : "buck_") + mount.name);
+						}
+					}
+					log("  %s, %s, %s: %s", style, mount.name, tame ? "tame" : "untamed", ctx.computeOnClient(mc -> String.format(Locale.ROOT, "the back %.2f to %.2f above their seat, %d frames of it in it, drawn at '%s', managed %s",
+						LegProbe.sunkLeast, LegProbe.sunkMost, LegProbe.sunkFrames, mc.player.getVehicle() == null ? "-" : animation(mc.player.getVehicle()), mc.player.getVehicle() instanceof RideStateHolder h && h.horsingaround$managed())));
+					if (style == HorseConfig.LivestockRidingStyle.HORSING_AROUND) {
+						// (Its own riding holds the rider still while the back heaves up around them.)
+						check(mount.name + (tame ? ", tame" : ", bucking") + ": the rider isn't in its back (frames)", ctx.computeOnClient(mc -> LegProbe.sunkFrames), 0.0, 2.0);
+						check("...nor off it (blocks)", ctx.computeOnClient(mc -> LegProbe.sunkLeast), -0.4, 0.3);
+					}
+					ctx.runOnClient(mc -> LegProbe.arm(false));
+					world.getServer().runCommand("ride @p dismount");
+					world.getServer().runCommand("kill @e[tag=" + tag + "]");
+					ctx.waitTicks(3);
+				}
+			}
+		}
+		pick(ctx, world, HorseConfig.LivestockRidingStyle.HORSING_AROUND);
+	}
+
+	/** The player uses their empty hand on it. */
+	private static void byHand(final TestSingleplayerContext world, final String tag) {
+		world.getServer().runOnServer(s -> s.getPlayerList().getPlayers().get(0).interactOn(tagged(s, tag), net.minecraft.world.InteractionHand.MAIN_HAND));
 	}
 
 	/** Its emotes, played at a stand from the saddle, by its own riding and then this mod's: the hooves lift as high on both. */

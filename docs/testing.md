@@ -66,8 +66,7 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 - `-Pprofile`, any run: a Java Flight Recording (`horsingaround-profile.jfr`, run folder).
 - `-Ptests=store`: films the README's clips and stills in a generated world (`StoreMediaTest`, `FilmCamera`; `-Pscenario=gaits,river`
   for some), with ATMOSPHERICS for the sky. `scripts/store-media.sh` turns them into `docs/media/`, as MP4 and animated WebP. Every
-  client test run clears `build/run/clientGameTest`, so encode before the next run. Stills may use shaders; the user wants clips
-  without, which are easier to see.
+  client test run clears `build/run/clientGameTest`, so encode before the next run. Stills may use shaders; clips not (user).
 - `-Psmooth=<folder>`, any client test run: how sharply each drawn part (body, tilt, lean, camera, legs) changes pace, by
   section (`SmoothProbe`); `-PsmoothDump=<names>` adds the frames round the hardest.
 - `-PshaderPack=<zip>`, any 26.3 client test run: Iris with that pack (its shadows come first only up to 1.21.11).
@@ -77,14 +76,13 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 `./gradlew :<version>[-neoforge|-forge]:runSmoke` (`src/smoke`; plain `runSmoke`: each in turn). A flat world, a saddled horse
 through a stand, walk, gallop, jump and stop, then a rough course. It fails unless the log reports a pass, nothing names this mod in an
 error, and the server corrected no move. Screenshots: `build/run/smoke/<node>/screenshots/`. Look at them with and without the pack:
-most run the plain model.
+most run the plain one.
 
 - `-PsmokeNoPack`: no Fresh Animations. `-PsmokePlain`: no EMF, ETF or pack.
 - `-PsmokeWithoutMod` (Fabric only): this mod off; corrections only warn. It fails at the course.
 - `-PsmokeWild=<seed>` (`-PsmokeWildAt=x,z`: a fixed start): a two-minute gallop over a real world, failing on any correction. Seed
   2145202720632702597 at 7,41 crosses a dip that once rubber-banded.
-- `-PsmokeCloseUp` (`=150` near the front; default 90, the side): 1920x1080 shots every tick (`closeup-*.png`) and the neck's
-  numbers.
+- `-PsmokeCloseUp` (`=150` near the front; default 90, the side): shots every tick (`closeup-*.png`) and the neck's numbers.
 - Forge 1.20.1's horse is Realistic Horse Genetics' (`-PnoGenetics`: vanilla's).
 - `-Picy` (builds with `icy_mods`): rides Icy's cart (`icy-*.png`), failing unless this mod's hooks fit. Audits (not NeoForge's) load Icy's (`-Plivestock`: Livestock's).
 - `-PsmokePlay`: no test: the scene, then the game is yours (`-Picy`: driving a cart; `-Pmusket`: armed).
@@ -97,7 +95,7 @@ most run the plain model.
 `gradle/compat.gradle`). Results: `build/run/compat/<pack>/`.
 `-PcompatSections`, `-PcompatTests` change what runs. Play with a pack: `./gradlew playCompat<Pack>`,
 with worlds kept in `build/run/play/<pack>/`. Icy's boots onto a horse pulling a cart, Spatial GUI onto
-a saddled one (`-Pscene=wagon`, `horse`, `saddled`, or `none`; `-PsceneCheck=1` shoots and quits).
+a saddled one (`-Pscene=wagon`, `horse`, `saddled`, or `none`; `-PsceneCheck=1` shoots, quits).
 
 The `icys` pack rides an American Paint (`TestHorse`) through the horse tests, which must pass as on a vanilla horse;
 `MountsTest` also checks a Friesian under both riding styles and the breeds' traits. `IcyFeaturesTest` (`-PcompatTests=icy`) rides Icy's gear on
@@ -105,6 +103,7 @@ this mod's riding; while working on carts, `-PcompatSections=` runs only some of
 
 Horse mods with no 26.3 build run in dev games on their own (`gradle/client-tests-neoforge.gradle`): `./gradlew :1.20.1-forge:runCompat`,
 `:1.21.1-neoforge:runCompat`, or one pack: `genetics`, `livestock`, both with a `Ride` (our ride tests on its horse), `livestockGenetics`.
+Livestock's tests take sections; `hills`: `MountsTest` runs only hills, taming.
 
 The `realcamera` pack rides first person over steps in each of Real Camera's modes (`RealCameraTest`). Leawind's Third Person
 stops at 26.2: `-Pleawind -Ptests=thirdperson` (Fabric 1.20.1, 1.21.1, 26.2).

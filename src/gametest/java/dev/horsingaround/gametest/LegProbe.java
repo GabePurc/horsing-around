@@ -68,6 +68,15 @@ public final class LegProbe {
 	public static final double[] legInside = new double[4];
 	/** How far the middle of the top of the leg is up inside the body (blocks; negative, a gap shows). */
 	public static final double[] hip = new double[4];
+	/** Per leg: how far any of it is out through the top of the body, against the way the body leans (blocks; negative, under it): the last frame, and the most since {@link #reset}. */
+	public static final double[] through = new double[4];
+	public static final double[] throughMost = new double[4];
+	/** How far the back is above the rider's seat as drawn (blocks; negative, they sit over it): the least and the most since {@link #reset}. */
+	public static double sunkLeast;
+	public static double sunkMost;
+	/** Frames since {@link #reset} with the rider in the back: it further above their seat than they sit down into any saddle (blocks). */
+	public static int sunkFrames;
+	private static final double SUNK = 0.3;
 	/** The sole's centre (world). */
 	public static final double[][] sole = new double[4][3];
 	/** The top of the leg (world). */
@@ -86,6 +95,9 @@ public final class LegProbe {
 	private static final double[][] topCorners = new double[4][12];
 	private static final double[] belly = new double[12];
 	private static double bellyVolume;
+	private static final double[] back = new double[3];
+	@SuppressWarnings("unchecked")
+	private static final java.util.List<double[]>[] legCorners = new java.util.List[] {new java.util.ArrayList<double[]>(), new java.util.ArrayList<double[]>(), new java.util.ArrayList<double[]>(), new java.util.ArrayList<double[]>()};
 	private static final Vector3f point = new Vector3f();
 	private static final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 	private static final StringBuilder dump = new StringBuilder();
@@ -123,6 +135,10 @@ public final class LegProbe {
 		snaps = 0;
 		snapLog.setLength(0);
 		haveLast = false;
+		Arrays.fill(throughMost, -Double.MAX_VALUE);
+		sunkLeast = Double.MAX_VALUE;
+		sunkMost = -Double.MAX_VALUE;
+		sunkFrames = 0;
 		Arrays.fill(soleSideLow, Double.MAX_VALUE);
 		Arrays.fill(soleSideHigh, -Double.MAX_VALUE);
 	}
@@ -179,6 +195,9 @@ public final class LegProbe {
 		Arrays.fill(legInside, 0.0);
 		level = horse.level();
 		bellyVolume = 0.0;
+		for (final java.util.List<double[]> corners : legCorners) {
+			corners.clear();
+		}
 		headInside = 0.0;
 		final boolean dumping = wantTree;
 		if (dumping) {
@@ -232,6 +251,25 @@ public final class LegProbe {
 		nx *= sign / nl;
 		ny *= sign / nl;
 		nz *= sign / nl;
+		if (bellyVolume > 0.0) {
+			final double height = (back[0] - ax) * nx + (back[1] - ay) * ny + (back[2] - az) * nz;
+			for (int leg = 0; leg < 4; leg++) {
+				through[leg] = Double.NEGATIVE_INFINITY;
+				for (final double[] c : legCorners[leg]) {
+					through[leg] = Math.max(through[leg], (c[0] - ax) * nx + (c[1] - ay) * ny + (c[2] - az) * nz - height);
+				}
+				throughMost[leg] = Math.max(throughMost[leg], through[leg]);
+			}
+			if (horse.getFirstPassenger() != null) {
+				final Vec3 placed = horse.getFirstPassenger().position().subtract(horse.position()).add(x, y, z);
+				final dev.horsingaround.ride.RideState s = dev.horsingaround.ride.RideStateHolder.managedRide(horse);
+				final Vec3 rider = s == null || s.seatUp == 0.0F ? placed : new Vec3(x + fx * s.seatForward, y + s.seatUp, z + fz * s.seatForward);
+				final double sunk = back[1] - ((rider.x - back[0]) * nx + (rider.z - back[2]) * nz) / ny - rider.y - dev.horsingaround.ride.RideTuning.RIDER_SEAT_HEIGHT;
+				sunkLeast = Math.min(sunkLeast, sunk);
+				sunkMost = Math.max(sunkMost, sunk);
+				sunkFrames += sunk > SUNK ? 1 : 0;
+			}
+		}
 		for (int leg = 0; leg < 4; leg++) {
 			if (lowest[leg] == Double.MAX_VALUE) {
 				gap[leg] = Double.NaN;
@@ -499,6 +537,7 @@ public final class LegProbe {
 				atBottom &= vertex[1] == maxY;
 				matrix.transformPosition(vertex[0] / 16.0F, vertex[1] / 16.0F, vertex[2] / 16.0F, point);
 				lowest[leg] = Math.min(lowest[leg], point.y + cam.y);
+				legCorners[leg].add(new double[] {point.x + cam.x, point.y + cam.y, point.z + cam.z});
 				centreY += (point.y + cam.y) / vertices.length;
 			}
 			if (atBottom && centreY < soleY[leg]) {
@@ -529,9 +568,11 @@ public final class LegProbe {
 			return;
 		}
 		float maxY = -Float.MAX_VALUE;
+		float minY = Float.MAX_VALUE;
 		for (final float[][] polygon : faces(cube)) {
 			for (final float[] vertex : polygon) {
 				maxY = Math.max(maxY, vertex[1]);
+				minY = Math.min(minY, vertex[1]);
 			}
 		}
 		for (final float[][] polygon : faces(cube)) {
@@ -542,6 +583,10 @@ public final class LegProbe {
 			if (under) {
 				bellyVolume = Math.abs(volume);
 				corners(polygon, matrix, cam, belly);
+				matrix.transformPosition(polygon[0][0] / 16.0F, minY / 16.0F, polygon[0][2] / 16.0F, point);
+				back[0] = point.x + cam.x;
+				back[1] = point.y + cam.y;
+				back[2] = point.z + cam.z;
 				return;
 			}
 		}

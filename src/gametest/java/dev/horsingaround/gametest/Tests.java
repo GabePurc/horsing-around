@@ -17,7 +17,7 @@ public final class Tests {
 			new RideFeelTest(), new TerrainRideTest(), new PerfTest(), new MountsTest(), new ServerRideTest(), new HatTest(),
 			new SettingsTest(), new ThirdPersonTest(), new SpatialGuiTest(),
 			//? if forge && <1.20.2 || neoforge && <1.21.2
-			/*new LivestockTest(),*/
+			/*new LivestockTest(), new LivestockFeaturesTest(),*/
 			//? if forge && <1.20.2 {
 			/*// (Made only when asked for: without Realistic Horse Genetics its classes aren't there to load it with.)
 			ctx -> {
