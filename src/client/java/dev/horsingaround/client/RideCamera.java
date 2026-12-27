@@ -138,7 +138,9 @@ public final class RideCamera {
 
 	/** This mod places the third-person (back) view: it is on, and no other camera mod has taken it over. */
 	private static boolean ownThirdPerson(final Minecraft minecraft) {
-		return minecraft.options.getCameraType() == CameraType.THIRD_PERSON_BACK && !CameraMods.otherCameraActive();
+		// (Leawind's 2.x shows first person for a moment, in a tight space, by having this type say it is first person.)
+		final CameraType type = minecraft.options.getCameraType();
+		return type == CameraType.THIRD_PERSON_BACK && !type.isFirstPerson() && !CameraMods.otherCameraActive();
 	}
 
 	/** A third-person view whose pitch is the player's aim: over the shoulder, or placed by another camera mod. */
