@@ -75,6 +75,9 @@ def epicFight = project.hasProperty("epicFight") && project.hasProperty("epic_fi
 def withIcy = project.hasProperty("icy") && project.hasProperty("icy_mods")
 // (Livestock Overhaul needs the newer Forge that Icy's does.)
 def withLivestock = project.hasProperty("livestock") && project.hasProperty("livestock_mods")
+// (Its replacements for other animals off, for the games whose scenes summon vanilla's: the audit's server ride, the ride tests.)
+def livestockConfig = "[Spawning]\n" + ["Horses", "Mules", "Donkeys", "Cows", "Chickens", "Sheep", "Pigs", "Llamas", "Rabbits", "Goats"].collect { "\"Replace ${it} with O-${it}\" = false\n" }.join()
+project.ext.livestockKeepsVanilla = livestockConfig
 // (The compatibility runs load each pack's mods themselves: gradle/client-tests-neoforge.gradle.)
 def compatRuns = gradle.startParameter.taskNames.any { it.contains("runCompat") }
 configure(modDev) {
@@ -330,6 +333,10 @@ auditRuns.eachWithIndex { run, i ->
 			// Any free port: a Fabric audit server (its own one-at-a-time limit) or anything else may hold the default.
 			if (side == "Server") {
 				new File(auditDir, "server.properties").text = "server-port=0\n"
+			}
+			if (withLivestock) {
+				new File(auditDir, "config").mkdirs()
+				new File(auditDir, "config/livestock-overhaul-common.toml").text = livestockConfig
 			}
 		}
 		doLast {

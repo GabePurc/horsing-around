@@ -1,5 +1,6 @@
 package dev.horsingaround.gametest;
 
+import com.dragn0007.dragnlivestock.client.event.LivestockOverhaulClientEvent;
 import com.dragn0007.dragnlivestock.entities.util.AbstractOMount;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.horsingaround.HorsingAround;
@@ -201,6 +202,13 @@ public final class LivestockTest implements ClientGameTest {
 	private void gaits(final ClientGameTestContext ctx, final TestSingleplayerContext world, final Mount mount, final int x) {
 		final TestInput input = ctx.getInput();
 		final String[] drawn = {"", "walk", "trot", "run", "sprint"};
+		if (mount.name.equals("mustang")) {
+			input.holdKey(o -> LivestockOverhaulClientEvent.HORSE_SPANISH_WALK_TOGGLE);
+			ctx.waitTicks(10);
+			check("its Spanish walk plays while its key is held", ctx.computeOnClient(mc -> animation(mc.player.getVehicle())).equals("spanish_walk"));
+			input.releaseKey(o -> LivestockOverhaulClientEvent.HORSE_SPANISH_WALK_TOGGLE);
+			ctx.waitTicks(10);
+		}
 		double before = 0.0;
 		boolean faster = true;
 		final StringBuilder wrong = new StringBuilder();
