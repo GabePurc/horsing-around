@@ -238,6 +238,8 @@ public final class RideState {
 	public float gallopBonus;
 	public float drainScale = 1.0F;
 	public float regenScale = 1.0F;
+	/** How much anything tires it (a gallop, a jump, a swim), against a plain horse. */
+	public float effort = 1.0F;
 	/** The gait the legs are animated at (client/livestock), kept until the pace is clearly another's. */
 	public int shownGait = RideTuning.WALK;
 	/** The burst: ticks stood, left, and until the next. The top end: ticks flat out, and how far it has come on (0..1). */
@@ -442,6 +444,8 @@ public final class RideState {
 	 */
 	public float bowPull;
 	public float bowLoosedAt = Float.NaN;
+	/** The top of the drawn body in its own part's frame (model pixels), for the layers over it, which have no body to measure (mixin/icy). */
+	public float bodyTop = Float.NaN;
 	/** Slow averages that remove the pack's rest-pose offset, leaving only the motion. */
 	public float animatedLiftBase;
 	public float animatedForwardBase;

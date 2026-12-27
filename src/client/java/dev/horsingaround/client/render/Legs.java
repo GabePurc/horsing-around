@@ -37,6 +37,10 @@ public final class Legs {
 
 	/** Kept on a part with no leg box (see PartData), so it is measured once. */
 	private static final Leg NONE = new Leg(0.0F, 0.0F, 0.0F, 1.0F, 0.0F);
+	/** The shortest a leg of one part is drawn, of its length. */
+	private static final float SHORTEN_MOST = 0.35F;
+	/** How far under the top of the back a leg drawn up over a step stays (pixels), unless the model's own pose has it higher. */
+	public static final float UNDER_BACK = 0.3F;
 	/** Frames a leg was drawn up onto higher ground (for tests). */
 	public static int drawnFrames;
 
@@ -117,6 +121,53 @@ public final class Legs {
 	public static void draw(final ModelPart part, final float pixels) {
 		part.y -= pixels * Mth.cos(part.xRot);
 		part.z -= pixels * Mth.sin(part.xRot);
+	}
+
+	/** The top of the body's biggest box, in its own frame; NaN if the part has no boxes (a tack layer's). */
+	public static float back(final ModelPart body) {
+		final List<ModelPart.Cube> cubes = ((PartData) (Object) body).horsingaround$cubes();
+		float biggest = 0.0F;
+		float top = Float.NaN;
+		for (int i = 0; i < cubes.size(); i++) {
+			final ModelPart.Cube cube = cubes.get(i);
+			final float size = (extent(cube, false, 0) - extent(cube, true, 0)) * (extent(cube, false, 1) - extent(cube, true, 1)) * (extent(cube, false, 2) - extent(cube, true, 2));
+			if (size > biggest) {
+				biggest = size;
+				top = extent(cube, true, 1);
+			}
+		}
+		return top;
+	}
+
+	/** How far any box of the leg's part itself is up out of the body, whose top is at {@code back} in its frame (pixels; negative, under it). */
+	public static float out(final ModelPart part, final ModelPart body, final float back) {
+		final List<ModelPart.Cube> cubes = ((PartData) (Object) part).horsingaround$cubes();
+		final float cos = Mth.cos(part.xRot - body.xRot);
+		final float sin = Mth.sin(part.xRot - body.xRot);
+		final float down = (part.y - body.y) * Mth.cos(body.xRot) + (part.z - body.z) * Mth.sin(body.xRot);
+		float most = -Float.MAX_VALUE;
+		for (int i = 0; i < cubes.size(); i++) {
+			final ModelPart.Cube cube = cubes.get(i);
+			most = Math.max(most, back - down
+				- Math.min(extent(cube, true, 1) * cos, extent(cube, false, 1) * cos) + Math.max(extent(cube, true, 2) * sin, extent(cube, false, 2) * sin));
+		}
+		return most;
+	}
+
+	/** Draws a leg of one part shorter from the top, by what brings its top {@code pixels} down into the body again: the sole stays. */
+	public static void shorten(final ModelPart part, final Leg leg, final ModelPart body, final float pixels) {
+		final float keep = Math.max(1.0F - pixels / (leg.length * Math.max(Mth.cos(part.xRot - body.xRot), 0.3F)), SHORTEN_MOST);
+		part.yScale = keep;
+		part.y += leg.soleY * (1.0F - keep) * Mth.cos(part.xRot);
+		part.z += leg.soleY * (1.0F - keep) * Mth.sin(part.xRot);
+	}
+
+	/** Brings the top of a leg of several parts {@code pixels} down into the body again, the part under it sliding up into it, so the hoof stays. */
+	public static void slide(final ModelPart top, final ModelPart lower, final ModelPart body, final float pixels) {
+		top.y += pixels * Mth.cos(body.xRot);
+		top.z += pixels * Mth.sin(body.xRot);
+		lower.y -= pixels * Mth.cos(body.xRot - top.xRot);
+		lower.z -= pixels * Mth.sin(body.xRot - top.xRot);
 	}
 
 	/**

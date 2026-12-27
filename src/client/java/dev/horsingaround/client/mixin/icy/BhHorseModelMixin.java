@@ -1,6 +1,7 @@
 package dev.horsingaround.client.mixin.icy;
 
 import dev.horsingaround.client.render.AnimatedHorseModel;
+import dev.horsingaround.client.render.Legs;
 import dev.horsingaround.client.render.RidePoseState;
 import dev.horsingaround.client.render.SaddleMotion;
 import dev.horsingaround.ride.RideState;
@@ -65,6 +66,9 @@ public abstract class BhHorseModelMixin {
 	private @Nullable ModelPart horsingaround$rightStirrup;
 	@Unique
 	private boolean horsingaround$stirrupsLooked;
+	/** A leg was drawn shorter the last time (Icy's own pose doesn't say how long they are). */
+	@Unique
+	private boolean horsingaround$shortened;
 
 	/**
 	 * Only the ride's lean banks the horse, and only the ride's jump tilt (nose up taking off, down to land) tilts it in a
@@ -73,7 +77,14 @@ public abstract class BhHorseModelMixin {
 	 * Glidewing Harness, and flails them in a long fall; they hold the jump's shape instead, as on any horse this mod rides.
 	 */
 	@Unique
-	private static void horsingaround$ourBank(final Object state, final @Nullable RideState ride) {
+	private void horsingaround$ourBank(final Object state, final @Nullable RideState ride) {
+		if (this.horsingaround$shortened) {
+			this.frontLeftLeg.yScale = 1.0F;
+			this.frontRightLeg.yScale = 1.0F;
+			this.backLeftLeg.yScale = 1.0F;
+			this.backRightLeg.yScale = 1.0F;
+			this.horsingaround$shortened = false;
+		}
 		if (ride != null) {
 			final BhHorseRenderStateAccess icy = (BhHorseRenderStateAccess) state;
 			icy.horsingaround$setBankWeight(0.0F);
@@ -103,9 +114,23 @@ public abstract class BhHorseModelMixin {
 		ride.animatedWholeRear = false;
 		AnimatedHorseModel.fitLegs(this.frontLeftLeg, this.backLeftLeg, ride);
 		final float partialTicks = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+		// (Their hind legs reach to the top of the back: drawn up over a step, they stood out over the rump. They get shorter there instead.)
+		final float measured = Legs.back(this.body);
+		if (!Float.isNaN(measured)) {
+			ride.bodyTop = measured;
+		}
+		final float back = ride.bodyTop;
+		final float frontLeft = Math.max(Legs.out(this.frontLeftLeg, this.body, back), -Legs.UNDER_BACK);
+		final float frontRight = Math.max(Legs.out(this.frontRightLeg, this.body, back), -Legs.UNDER_BACK);
+		final float backLeft = Math.max(Legs.out(this.backLeftLeg, this.body, back), -Legs.UNDER_BACK);
+		final float backRight = Math.max(Legs.out(this.backRightLeg, this.body, back), -Legs.UNDER_BACK);
 		AnimatedHorseModel.legs(
 			this.rootPart, 16.0F / this.rootPart.yScale, this.frontLeftLeg, this.frontRightLeg, this.backLeftLeg, this.backRightLeg, ride, partialTicks
 		);
+		horsingaround$under(this.frontLeftLeg, back, frontLeft);
+		horsingaround$under(this.frontRightLeg, back, frontRight);
+		horsingaround$under(this.backLeftLeg, back, backLeft);
+		horsingaround$under(this.backRightLeg, back, backRight);
 		AnimatedHorseModel.tail(this.tail, ride, partialTicks);
 		if (AnimatedHorseModel.neck(this.neck, ride, time, partialTicks)) {
 			ride.animatedShakeFrames++;
@@ -116,6 +141,17 @@ public abstract class BhHorseModelMixin {
 			this.horsingaround$stirrupsLooked = true;
 		}
 		AnimatedHorseModel.stirrups(this.horsingaround$leftStirrup, this.horsingaround$rightStirrup, this.body);
+	}
+
+	@Unique
+	private void horsingaround$under(final ModelPart part, final float back, final float most) {
+		final Legs.Leg leg = Legs.of(part);
+		final float more = leg == null ? 0.0F : Legs.out(part, this.body, back) - most;
+		// (Not a number where no body has been drawn yet: left as it is.)
+		if (more > 0.0F) {
+			Legs.shorten(part, leg, this.body, more);
+			this.horsingaround$shortened = true;
+		}
 	}
 
 	//? if >=1.21.2 {
