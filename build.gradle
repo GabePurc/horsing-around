@@ -43,12 +43,14 @@ loom {
 	}
 }
 
-// The NeoForge and Forge code and metadata (build.neoforge.gradle builds those), and Realistic Horse Genetics' (Forge only).
+// The NeoForge and Forge code and metadata (build.neoforge.gradle builds those), and what is for mods that only run there: Realistic
+// Horse Genetics and Livestock Overhaul.
 sourceSets {
-	main.java.exclude 'dev/horsingaround/neoforge/**', 'dev/horsingaround/forge/**'
-	client.java.exclude 'dev/horsingaround/client/neoforge/**', 'dev/horsingaround/client/forge/**', 'dev/horsingaround/client/mixin/rhg/**'
-	main.resources.exclude 'META-INF/neoforge.mods.toml', 'META-INF/mods.toml'
-	client.resources.exclude 'horsingaround.rhg.client.mixins.json'
+	main.java.exclude 'dev/horsingaround/neoforge/**', 'dev/horsingaround/forge/**', 'dev/horsingaround/mixin/livestock/**', 'dev/horsingaround/LivestockMixinPlugin.java'
+	client.java.exclude 'dev/horsingaround/client/neoforge/**', 'dev/horsingaround/client/forge/**', 'dev/horsingaround/client/mixin/rhg/**',
+		'dev/horsingaround/client/mixin/livestock/**', 'dev/horsingaround/client/livestock/**'
+	main.resources.exclude 'META-INF/neoforge.mods.toml', 'META-INF/mods.toml', 'horsingaround.livestock.mixins.json'
+	client.resources.exclude 'horsingaround.rhg.client.mixins.json', 'horsingaround.livestock.client.mixins.json'
 }
 
 // Before 26 the game is obfuscated at runtime: the mixin annotation processor writes the refmap that maps our Mojang

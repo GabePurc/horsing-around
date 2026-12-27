@@ -95,6 +95,11 @@ public final class Legs {
 		return best;
 	}
 
+	/** Has a part stand in for a leg of another kind of model: {@code length} straight down from its pivot, its sole {@code half} deep each way. */
+	public static void give(final ModelPart part, final float half, final float length) {
+		((PartData) (Object) part).horsingaround$setLeg(new Leg(0.0F, half, 0.0F, length, 0.0F));
+	}
+
 	/** Turns the leg part to {@code xRot} about the top of the leg, which stays where it was. */
 	public static void swing(final ModelPart part, final Leg leg, final float xRot) {
 		float cos = Mth.cos(part.xRot);

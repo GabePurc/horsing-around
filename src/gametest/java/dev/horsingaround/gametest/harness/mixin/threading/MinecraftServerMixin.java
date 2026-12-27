@@ -21,6 +21,10 @@ package dev.horsingaround.gametest.harness.mixin.threading;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+//? if >=1.21 && <1.21.2 {
+/*import java.util.function.BooleanSupplier;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+*///?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -84,6 +88,16 @@ public class MinecraftServerMixin {
 
 		ThreadingImpl.enterPhase(ThreadingImpl.PHASE_TICK);
 	}
+
+	// (1.21.1 only: a chunk still being generated as the server stops was tried again for ever in one go, on the thread its
+	// generation needed. Now it lets go now and then.)
+	//? if >=1.21 && <1.21.2 {
+	/*@ModifyArg(method = "stopServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerChunkCache;tick(Ljava/util/function/BooleanSupplier;Z)V"))
+	private BooleanSupplier letGo(BooleanSupplier always) {
+		final long end = System.nanoTime() + 20_000_000L;
+		return () -> System.nanoTime() < end;
+	}
+	*///?}
 
 	@Unique
 	private void deregisterServer() {

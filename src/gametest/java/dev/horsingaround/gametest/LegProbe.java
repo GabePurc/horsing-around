@@ -160,6 +160,18 @@ public final class LegProbe {
 			return;
 		}
 		*///?}
+		measure(root(model), horse, x, y, z, bodyRot, pose);
+	}
+
+	/** Whether legs are being measured now, and this entity's. */
+	public static boolean wants(final net.minecraft.world.entity.Entity entity) {
+		final Minecraft mc = Minecraft.getInstance();
+		return armed && !dev.horsingaround.client.compat.ShaderShadows.drawing() && entity == (target != null ? target : mc.player == null ? null : mc.player.getVehicle());
+	}
+
+	/** The horse's model under {@code root}, drawn at (x, y, z) turned bodyRot: measures its legs. */
+	public static void measure(final ModelPart root, final AbstractHorse horse, final double x, final double y, final double z, final float bodyRot, final PoseStack.Pose pose) {
+		final Minecraft mc = Minecraft.getInstance();
 		final Vec3 cam = mc.gameRenderer.mainCamera().position();
 		Arrays.fill(lowest, Double.MAX_VALUE);
 		Arrays.fill(soleY, Double.MAX_VALUE);
@@ -183,7 +195,7 @@ public final class LegProbe {
 		stack.last().pose().set(new org.joml.Matrix4f().rotationY(viewYaw).rotateX(viewPitch).mul(pose.pose()));
 		stack.last().normal().set(new org.joml.Matrix3f().rotationY(viewYaw).rotateX(viewPitch).mul(pose.normal()));
 		*///?}
-		walk(root(model), "root", stack, -1, false, false, cam, dumping, 0);
+		walk(root, "root", stack, -1, false, false, cam, dumping, 0);
 		if (dumping) {
 			tree = dump.toString();
 			wantTree = false;

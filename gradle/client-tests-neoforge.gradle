@@ -24,7 +24,7 @@ sourceSets {
 		gametest.java.exclude 'dev/horsingaround/gametest/forge/**', 'dev/horsingaround/gametest/GeneticsTest.java'
 	}
 	if (!project.hasProperty("livestock_mods")) {
-		gametest.java.exclude 'dev/horsingaround/gametest/LivestockTest.java'
+		gametest.java.exclude 'dev/horsingaround/gametest/LivestockTest.java', 'dev/horsingaround/gametest/GeoLegProbe.java', 'dev/horsingaround/gametest/mixin/GeoLegProbeMixin.java'
 	}
 	// (26.3's alone until their compat packs move, issue 127: as on Fabric, client-tests.gradle.)
 	if (!sc.current.parsed.matches('>=26.3')) {
@@ -74,7 +74,10 @@ apply from: rootProject.layout.projectDirectory.file('gradle/client-tests-common
 // config: a mod's settings, written before the game starts (a mod fills in the rest).
 def compatPacks = [:]
 if (project.hasProperty("livestock_mods")) {
-	compatPacks.livestock = [mods: project.livestock_mods, tests: "livestock"]
+	compatPacks.livestock = [mods: project.livestock_mods, tests: "settings,livestock"]
+	// (Its replacements for other animals off, or the tests' chickens and such go.)
+	compatPacks.livestockRide = [mods: project.livestock_mods, tests: "server,ride", sections: "core,cuts,stairs,legs,slopes,ledges,landings", horse: "dragnlivestock:o_horse",
+		config: ["livestock-overhaul-common.toml": "[Spawning]\n" + ["Horses", "Mules", "Donkeys", "Cows", "Chickens", "Sheep", "Pigs", "Llamas", "Rabbits", "Goats"].collect { "\"Replace ${it} with O-${it}\" = false\n" }.join()]]
 }
 if (forge) {
 	// (Its horses' stats come from their genes, and their size: off, or the tests' horses aren't the ones they ask for.)

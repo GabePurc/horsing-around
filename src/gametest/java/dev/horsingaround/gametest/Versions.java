@@ -62,7 +62,9 @@ public final class Versions {
 	public static String attribute(final String name) {
 		//? if >=1.21.2 {
 		return "minecraft:" + name;
-		//?} else
+		//?} elif >=1.20.5 {
+		/*return "minecraft:generic." + name;
+		*///?} else
 		/*return "minecraft:" + (name.equals("jump_strength") ? "horse.jump_strength" : "generic." + name);*/
 	}
 

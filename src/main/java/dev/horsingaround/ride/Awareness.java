@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.PowderSnowBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -72,10 +73,14 @@ public final class Awareness {
 	private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
 	/**
 	 * The horse being read: it walks on powder snow (Icy's Better Horses' horseshoes), so that's no hazard to it; it wears
-	 * Icy's Glidewing Harness, which glides it down any drop and lands it unhurt, so no drop is one it won't take.
+	 * Icy's Glidewing Harness, which glides it down any drop and lands it unhurt, so no drop is one it won't take; it
+	 * walks on lava (Livestock Overhaul's Nether unicorn), so that is ground to it.
 	 */
 	private static boolean snowFooting;
 	private static boolean gliding;
+	private static boolean lavaFooting;
+	/** Lava under a horse that walks on it (the game's own height for that). */
+	private static final VoxelShape LAVA_FLOOR = Block.box(0.0, 0.0, 0.0, 16.0, 8.0, 16.0);
 	/** What the last probe found (CLEAR, WALL or DANGER), and the first jumpable gap it passed (MAX_VALUE if none). */
 	private static int kind;
 	private static float gapAt;
@@ -136,6 +141,7 @@ public final class Awareness {
 		inMaxY = Mth.floor(box.maxY);
 		snowFooting = PowderSnowBlock.canEntityWalkOnPowderSnow(horse);
 		gliding = IcyCompat.glides(horse);
+		lavaFooting = horse.canStandOnFluid(Fluids.LAVA.defaultFluidState());
 	}
 
 	/** Block cells the body is in now: a hazard already there is behind it, not ahead (it can walk back out). */
@@ -1093,7 +1099,7 @@ public final class Awareness {
 				continue;
 			}
 			final FluidState fluid = state.getFluidState();
-			if (!fluid.isEmpty() && fluid.is(FluidTags.LAVA)) {
+			if (!fluid.isEmpty() && !lavaFooting && fluid.is(FluidTags.LAVA)) {
 				if (whole) {
 					// (All of the block.)
 					spans(Shapes.empty());
@@ -1193,6 +1199,9 @@ public final class Awareness {
 	 * itself isn't hurt (from 1.21.5 a rider is hurt from 3 blocks).
 	 */
 	public static double acceptableFall(final AbstractHorse horse) {
+		if (LivestockCompat.fallsUnhurt(horse)) {
+			return UNHURT_FALL;
+		}
 		final double horseAllowance = allowance(horse);
 		final LivingEntity rider = horse.getControllingPassenger();
 		final double riderAllowance = rider == null ? 0.0 : allowance(rider) * RIDER_FALL_HURT_ALLOWANCE / FALL_HURT_ALLOWANCE;
@@ -1212,7 +1221,7 @@ public final class Awareness {
 
 	/** The longest fall that doesn't hurt the horse at all (nor, before 1.21.5, its rider; see {@link #acceptableFall} for after). */
 	static double harmlessFall(final AbstractHorse horse) {
-		return Vanilla.longestFall(horse, 0);
+		return LivestockCompat.fallsUnhurt(horse) ? UNHURT_FALL : Vanilla.longestFall(horse, 0);
 	}
 
 	/** Hurt (health points) a fall may cost: all of FALL_HURT_ALLOWANCE when healthy, shrinking to none when low. */
@@ -1299,7 +1308,7 @@ public final class Awareness {
 						continue;
 					}
 					final BlockState state = level.getBlockState(POS.set(x, y, z));
-					if (!state.isAir() && (hazard(state) && !(onHazard && y < feet) || !state.getFluidState().isEmpty() && state.getFluidState().is(FluidTags.LAVA))
+					if (!state.isAir() && (hazard(state) && !(onHazard && y < feet) || !state.getFluidState().isEmpty() && !lavaFooting && state.getFluidState().is(FluidTags.LAVA))
 						&& !covered(level, x, y, z, box.minY)) {
 						return true;
 					}
@@ -1326,7 +1335,8 @@ public final class Awareness {
 	/** What of the block at {@link #POS} holds the horse being read up. */
 	private static VoxelShape ground(final Level level, final BlockState state) {
 		return Foliage.leavesOpen(level) && Foliage.isLeaves(state) ? Shapes.empty()
-			: snowFooting && state.is(Blocks.POWDER_SNOW) ? Shapes.block() : state.getCollisionShape(level, POS);
+			: snowFooting && state.is(Blocks.POWDER_SNOW) ? Shapes.block()
+			: lavaFooting && state.getFluidState().is(FluidTags.LAVA) ? LAVA_FLOOR : state.getCollisionShape(level, POS);
 	}
 
 	/** Whether the body moved by (dx, dz) would fall further than {@code fall}, with no water below to land in. */

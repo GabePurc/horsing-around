@@ -238,6 +238,8 @@ public final class RideState {
 	public float gallopBonus;
 	public float drainScale = 1.0F;
 	public float regenScale = 1.0F;
+	/** The gait the legs are animated at (client/livestock), kept until the pace is clearly another's. */
+	public int shownGait = RideTuning.WALK;
 	/** The burst: ticks stood, left, and until the next. The top end: ticks flat out, and how far it has come on (0..1). */
 	int standTicks;
 	int burstTicks;

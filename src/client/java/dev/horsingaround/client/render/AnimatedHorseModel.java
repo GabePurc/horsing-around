@@ -76,10 +76,15 @@ public final class AnimatedHorseModel {
 		if (front == null || hind == null) {
 			return false;
 		}
-		ride.foreHooves = RideTuning.FORE_HOOVES * -(frontLeft.getInitialPose().z() + front.z) / VANILLA_FORE * scale;
-		ride.hindHooves = RideTuning.HIND_HOOVES * (hindLeft.getInitialPose().z() + hind.z) / VANILLA_HIND * scale;
-		ride.legLength = RideTuning.LEG_LENGTH * (front.length + hind.length) * 0.5F / VANILLA_LEG * scale;
+		fitLegs(ride, frontLeft.getInitialPose().z() + front.z, hindLeft.getInitialPose().z() + hind.z, (front.length + hind.length) * 0.5F, scale);
 		return true;
+	}
+
+	/** Fits the ride to legs whose hooves stand at {@code fore} and {@code hind} along the model (pixels, toward the tail), {@code length} long. */
+	public static void fitLegs(final RideState ride, final float fore, final float hind, final float length, final float scale) {
+		ride.foreHooves = RideTuning.FORE_HOOVES * -fore / VANILLA_FORE * scale;
+		ride.hindHooves = RideTuning.HIND_HOOVES * hind / VANILLA_HIND * scale;
+		ride.legLength = RideTuning.LEG_LENGTH * length / VANILLA_LEG * scale;
 	}
 
 	/** The tail swings with the horse's motion, on top of the model's own tail animation. */

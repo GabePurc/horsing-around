@@ -1,6 +1,6 @@
 # Plan
 
-A backlog, not a sequence: pick up what the user asks for, suggest reordering, and delete what the mod has moved past. New
+A backlog, not a sequence: pick up what the user asks for and delete what the mod has moved past. New
 features need the user's OK (see `AGENTS.md`); each feel change ends with the user play-testing it.
 
 ## Ideas
@@ -26,7 +26,7 @@ features need the user's OK (see `AGENTS.md`); each feel change ends with the us
 
 ## Flaky or tight checks
 
-Each needs a look: a real fault, or a limit to set from the stride itself.
+Each is a real fault, or a limit to set from the stride itself.
 
 - "All three mob riders still mounted": the skeleton ended up on foot in 3 of 20 runs, once even 8 blocks apart behind glass, so
   probably not the spear.
@@ -49,7 +49,7 @@ Each needs a look: a real fault, or a limit to set from the stride itself.
 - A hoof meeting a step's or a bank's top can still jump up to 0.34 blocks in a frame (`exits` logs it, `-Psmooth` ranks them).
 - Galloping up a ragged hillside, the head can dip 0.31-0.39 blocks into a step for a moment (`hill`, limit 0.4).
 - Icy's carts don't collide going forward: they pass through a trunk or cliff if the horse cuts close.
-- Icy's breeds don't sink onto their legs landing from a 2-block drop walked off (`landings` fails, every run).
+- Icy's and Livestock's horses don't sink onto their legs landing from a 2-block drop walked off (`landings` fails).
 
 Outside this mod's control:
 

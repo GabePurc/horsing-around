@@ -131,17 +131,27 @@ On this mod's setting, the default:
   far as a cart tilts on a hill (42 degrees), and the shafts reach for the horse below or above it. Three wheels down,
   the fourth stays in the air and the cart leans only slightly towards it; two a block below the other two lean it all the
   way. Rises and drops along the cart roll as if they had ramps on, up to two blocks, so it doesn't fly up a ledge (user).
-  The body never goes into the ground, and a wheel over a deep drop doesn't drag it down (user). On water it floats, whatever its horse does.
+  A wheel over a deep drop doesn't drag the body down (user). On water it floats, whatever its horse does.
   The third-person view backs off so all of a wagon is in view (user).
 - A cart has weight, not a rigid link or a float (user, 2026-11-06). Each corner rides on suspension: with nothing under it, it
-  falls at a horse's gravity; landing, it compresses and settles, the wheel going up into the cart. The body follows the ground
+  falls; landing, it compresses and settles. The body follows the ground
   averaged along the cart, over more of it the faster it goes, so it rides over hills at speed instead of hopping at each block
-  (user); the wheels take each block. Icy's wheel animation doesn't jolt the bed or riders. The horse comes up against
+  (user); the wheels take each block. The horse comes up against
   the shafts softly, and they give a little as it pulls or slows. The cart stands further back by the horse's size, so the
   rider isn't in its hindquarters (user). The shafts swing and stretch to stay on the horse whatever the cart does (user).
 - Its jump clip poses the legs fore and aft only: across the body, it swung the hind legs sideways for a moment (user).
-- Its free-look key shares Left Ctrl with sprint, so it does nothing here.
-- Icy's mod has no switch for its riding, so the hooks reach into its code and miss quietly when it changes (`runCompat` catches it).
+- Neither its riding nor Livestock's has a switch: our hooks reach into their code and miss quietly when it changes (`runCompat` catches it).
+
+## Livestock Overhaul (user, 2026-12-26)
+
+Its horses, donkeys, mules and unicorns ride as this mod's by default; the server can pick its own riding for them. Its other
+mounts keep its own.
+
+- They keep what is theirs: breeds, coats, tack, seats, second riders, emotes, wagons. A breed's sprint time sets how
+  slowly a gallop tires it, never faster than a vanilla horse. Its unicorns cross lava and take any fall.
+- Its models are treated like an animation pack (`LivestockModel`): its walk, trot, run and sprint for our four gaits, at the
+  pace over the ground. Its saddle's stirrups are part of the saddle and stay put.
+- Its sprint bar and speed keys go; Left Ctrl and Left Alt are ours.
 
 ## Settings and the hat
 

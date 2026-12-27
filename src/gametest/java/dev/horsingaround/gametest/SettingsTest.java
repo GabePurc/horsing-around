@@ -10,6 +10,7 @@ import dev.horsingaround.gametest.harness.context.ClientGameTestContext;
 import dev.horsingaround.gametest.harness.context.TestSingleplayerContext;
 import dev.horsingaround.ride.HorseConfig;
 import dev.horsingaround.ride.IcyCompat;
+import dev.horsingaround.ride.LivestockCompat;
 import dev.horsingaround.ride.RideTuning;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -106,9 +107,14 @@ public final class SettingsTest implements ClientGameTest {
 		this.laidOut(ctx, "hat, not a supporter" + size);
 		this.shoot(ctx, "hat_not_supporter" + shot);
 
-		if (IcyCompat.LOADED) {
+		if (IcyCompat.LOADED || LivestockCompat.LOADED) {
 			this.click(ctx, KEY + "tab.compatibility");
-			this.shows(ctx, "compatibility" + size, "riding_style");
+			if (IcyCompat.LOADED) {
+				this.shows(ctx, "compatibility" + size, "riding_style");
+			}
+			if (LivestockCompat.LOADED) {
+				this.shows(ctx, "compatibility" + size, "livestock_riding_style");
+			}
 			this.laidOut(ctx, "compatibility" + size);
 			this.shoot(ctx, "compatibility" + shot);
 		}

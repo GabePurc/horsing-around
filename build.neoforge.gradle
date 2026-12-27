@@ -58,6 +58,11 @@ sourceSets {
 		client.java.exclude 'dev/horsingaround/client/mixin/rhg/**'
 		client.resources.exclude 'horsingaround.rhg.client.mixins.json'
 	}
+	// (Livestock Overhaul is for 1.20.1 and 1.21.1 only. The configs stay: the metadata, the same for every NeoForge, lists them.)
+	if (!project.hasProperty("livestock_mods")) {
+		main.java.exclude 'dev/horsingaround/mixin/livestock/**'
+		client.java.exclude 'dev/horsingaround/client/mixin/livestock/**', 'dev/horsingaround/client/livestock/**'
+	}
 }
 configurations {
 	clientCompileOnly.extendsFrom compileOnly
@@ -155,6 +160,10 @@ dependencies {
 	if (project.hasProperty("spatialGui") && project.hasProperty("spatial_gui_mods")) {
 		project.spatial_gui_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
 	}
+	// Optional integration: Livestock Overhaul's horses ride, and its models get the ride's pose (ride/LivestockCompat).
+	if (project.hasProperty("livestock_mods")) {
+		project.livestock_mods.split(',').each { add compileMod, "maven.modrinth:${it.trim()}" }
+	}
 	// -Plivestock: DragN's Livestock Overhaul with the GeckoLib and Patchouli it needs (livestock_mods), in every game.
 	if (withLivestock) {
 		project.livestock_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
@@ -187,7 +196,8 @@ dependencies {
 
 if (forge) {
 	// The mixin configs each name their refmap; the jar's manifest lists the configs (Forge for 1.20.1 has no list in mods.toml).
-	def mixinConfigs = ["horsingaround.mixins.json", "horsingaround.client.mixins.json", "horsingaround.rhg.client.mixins.json", "horsingaround.icy.mixins.json", "horsingaround.icy.client.mixins.json"]
+	def mixinConfigs = ["horsingaround.mixins.json", "horsingaround.client.mixins.json", "horsingaround.rhg.client.mixins.json", "horsingaround.icy.mixins.json", "horsingaround.icy.client.mixins.json",
+		"horsingaround.livestock.mixins.json", "horsingaround.livestock.client.mixins.json"]
 	def refmaps = [processResources: "horsingaround.refmap.json", processClientResources: "horsingaround.client.refmap.json"]
 	mixin {
 		add sourceSets.main, refmaps.processResources
@@ -259,8 +269,11 @@ if (forge) {
 		if (withIcy) {
 			project.icy_mods.split(',').each { releaseAuditMods "maven.modrinth:${it.trim()}" }
 		}
+		if (withLivestock) {
+			project.livestock_mods.split(',').each { releaseAuditMods "maven.modrinth:${it.trim()}" }
+		}
 	}
-	if (withIcy) {
+	if (withIcy || withLivestock) {
 		ext.releaseAuditForgeVersion = project.icy_forge_version
 	}
 	ext.releaseAuditJar = releaseJar

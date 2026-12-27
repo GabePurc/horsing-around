@@ -137,7 +137,11 @@ public final class GroundLegs {
 		// The legs stand upright against the ground's slope (the ride's tilt), not against the body's own sway with the
 		// gait or the breath (that is the animation's: countering it put a hitch in every step).
 		final float upright = tilt * LEG_UPRIGHT;
-		final float stride = 1.0F - (1.0F - STRIDE_STEEP) * Mth.clamp(Math.abs(tilt) / STRIDE_STEEP_TILT, 0.0F, 1.0F);
+		// (A leg longer than vanilla's swings further and higher in the same stride, and can draw up further.)
+		final float size = ride == null ? 1.0F : Math.max(ride.legLength / LEG_LENGTH, 1.0F);
+		final float stride = 1.0F - (1.0F - STRIDE_STEEP / size) * Mth.clamp(Math.abs(tilt) / STRIDE_STEEP_TILT, 0.0F, 1.0F);
+		final float lifted = PACK_LIFT * size;
+		final float drawMax = Math.min(LEG_DRAW_MAX * size, LEG_RISE_MAX);
 		final float groundY = root == null ? 24.0F : (24.0F - root.y) / root.yScale;
 		// Moving on, any hoof may be sliding a little along the ground (the animation's stride doesn't match the ground
 		// exactly): it takes the last bit of lift to come up onto a step instead of popping up at its edge.
@@ -190,7 +194,7 @@ public final class GroundLegs {
 			}
 			// In its swing (the gait has lifted it), a hoof lifts toward what rises ahead of it, the more the higher the gait
 			// has it (fully from PACK_LIFT up); a planted hoof stays on its ground.
-			final float swing = Mth.clamp(packLift / PACK_LIFT, 0.0F, 1.0F);
+			final float swing = Mth.clamp(packLift / lifted, 0.0F, 1.0F);
 			final double now = ground(ride, part, leg, level, i, swing > 0.0F || moving > 0.0F);
 			// (A hoof the body has lifted off the ground, in front of a step, is in the air too: as free to lift as a
 			// swinging one, fully once HOOF_FREE up.)
@@ -222,9 +226,9 @@ public final class GroundLegs {
 				active = true;
 			}
 			final double sole = sole(ride, part, leg);
-			final double want = Double.isNaN(target) ? LEG_DRAW_MAX : target == Double.NEGATIVE_INFINITY ? 0.0 : target - sole;
-			// (Past LEG_DRAW_MAX only for the moment before the body comes up for it, so the hoof isn't in the ground meanwhile.)
-			final float most = grounded ? LEG_RISE_MAX : LEG_DRAW_MAX;
+			final double want = Double.isNaN(target) ? drawMax : target == Double.NEGATIVE_INFINITY ? 0.0 : target - sole;
+			// (Past drawMax only for the moment before the body comes up for it, so the hoof isn't in the ground meanwhile.)
+			final float most = grounded ? LEG_RISE_MAX : drawMax;
 			float draw = (float) Mth.clamp(want, 0.0, most);
 			if (dt > 0.0F) {
 				// To its height at a hoof's own pace (never in a pop), and never more than HOOF_SINK into the ground under it,
@@ -245,18 +249,18 @@ public final class GroundLegs {
 			if (swung > now && !heave) {
 				// (Only from the gait's swing: a hoof the body lifted mustn't lift the body further, nor one reaching for a bank
 				// the heave is lifting it onto.)
-				landing = Math.max(landing, swung - sole - LEG_DRAW_MAX);
+				landing = Math.max(landing, swung - sole - drawMax);
 			}
 			if (!Double.isNaN(now) && now != Double.NEGATIVE_INFINITY) {
 				// (Only the ground under a hoof holds the body up at once; the lift to clear what is ahead doesn't.)
 				final double under = now - sole;
 				found = true;
 				if (!heave || i >= 2) {
-					missing = Math.max(missing, under - LEG_DRAW_MAX);
+					missing = Math.max(missing, under - drawMax);
 				}
 				// Standing: not lifted by the stride, and over ground in reach (not stepping off a drop, or over the ground
 				// behind a ledge).
-				if (packLift < PACK_LIFT && under > -HANG_REACH) {
+				if (packLift < lifted && under > -HANG_REACH) {
 					hanging = Math.min(hanging, -under);
 				}
 			}
@@ -288,7 +292,7 @@ public final class GroundLegs {
 			// (A leg can draw up past LEG_DRAW_MAX for a moment, to LEG_RISE_MAX: the body rises smoothly to bring it back, and
 			// only comes up at once for a leg that couldn't reach its ground at all.)
 			final float floor = missing == Double.NEGATIVE_INFINITY ? -FIT_DOWN_MAX : (float) Math.min(ride.drawnFit + missing, FIT_UP_MAX);
-			final float hardFloor = floor - (LEG_RISE_MAX - LEG_DRAW_MAX);
+			final float hardFloor = floor - (LEG_RISE_MAX - drawMax);
 			float wanted = 0.0F;
 			if (grounded) {
 				if (hanging != Double.POSITIVE_INFINITY) {

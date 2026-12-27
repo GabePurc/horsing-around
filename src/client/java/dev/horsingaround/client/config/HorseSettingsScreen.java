@@ -9,6 +9,7 @@ import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 //? if >=1.20.5
 import net.minecraft.client.gui.components.OptionsList;
@@ -16,6 +17,7 @@ import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import dev.horsingaround.net.ServerRules;
 import dev.horsingaround.ride.HorseConfig;
 import dev.horsingaround.ride.IcyCompat;
+import dev.horsingaround.ride.LivestockCompat;
 import java.util.function.Consumer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.client.Minecraft;
@@ -40,7 +42,7 @@ public final class HorseSettingsScreen extends OptionsSubScreen {
 		CAMERA, COMFORT, HAT, COMPATIBILITY;
 
 		private boolean shown() {
-			return this != COMPATIBILITY || IcyCompat.LOADED;
+			return this != COMPATIBILITY || IcyCompat.LOADED || LivestockCompat.LOADED;
 		}
 
 		private Component label() {
@@ -334,30 +336,45 @@ public final class HorseSettingsScreen extends OptionsSubScreen {
 	}
 
 	/**
-	 * Whose riding horses use with Icy's Better Horses installed too. The host's choice: set here for one's own worlds
+	 * Whose riding horses use with a mod installed too that brings its own. The host's choice: set here for one's own worlds
 	 * (singleplayer and LAN, live in the open one); on someone else's server it shows that server's, greyed out.
 	 */
 	private void addCompatibility(final HorseConfig c) {
-		this.addHeading("icys");
+		if (IcyCompat.LOADED) {
+			this.addRidingStyle("icys", "riding_style", () -> c.ridingStyle, ServerRules.icyRides ? HorseConfig.RidingStyle.ICYS : HorseConfig.RidingStyle.HORSING_AROUND, () -> {
+				final HorseConfig.RidingStyle[] all = HorseConfig.RidingStyle.values();
+				c.ridingStyle = all[(c.ridingStyle.ordinal() + 1) % all.length];
+			});
+		}
+		if (LivestockCompat.LOADED) {
+			this.addRidingStyle("livestock", "livestock_riding_style", () -> c.livestockRidingStyle,
+				ServerRules.livestockRides ? HorseConfig.LivestockRidingStyle.LIVESTOCK : HorseConfig.LivestockRidingStyle.HORSING_AROUND, () -> {
+					final HorseConfig.LivestockRidingStyle[] all = HorseConfig.LivestockRidingStyle.values();
+					c.livestockRidingStyle = all[(c.livestockRidingStyle.ordinal() + 1) % all.length];
+				});
+		}
+	}
+
+	/** Whose riding another mod's horses use: this world's to change, or on someone else's server, what it picked. */
+	private void addRidingStyle(final String heading, final String key, final Supplier<Enum<?>> own, final Enum<?> server, final Runnable next) {
+		this.addHeading(heading);
 		if (this.minecraft.level != null && !this.minecraft.hasSingleplayerServer()) {
-			final HorseConfig.RidingStyle style = ServerRules.icyRides ? HorseConfig.RidingStyle.ICYS : HorseConfig.RidingStyle.HORSING_AROUND;
-			final Tack.Patch shown = new Tack.Patch(WIDE, () -> value("riding_style", ridingStyle(style)), Component.translatable(KEY + "riding_style.server.tooltip"), false, () -> {});
+			final Tack.Patch shown = new Tack.Patch(WIDE, () -> value(key, ridingStyle(key, server)), Component.translatable(KEY + key + ".server.tooltip"), false, () -> {});
 			shown.active = false;
 			this.addWide(shown);
 			return;
 		}
-		this.addWide(new Tack.Patch(WIDE, () -> value("riding_style", ridingStyle(c.ridingStyle)), tooltip("riding_style"), false, () -> {
-			final HorseConfig.RidingStyle[] all = HorseConfig.RidingStyle.values();
-			c.ridingStyle = all[(c.ridingStyle.ordinal() + 1) % all.length];
-			final MinecraftServer server = this.minecraft.getSingleplayerServer();
-			if (server != null) {
-				server.execute(() -> HorsingAround.styleChanged(server));
+		this.addWide(new Tack.Patch(WIDE, () -> value(key, ridingStyle(key, own.get())), tooltip(key), false, () -> {
+			next.run();
+			final MinecraftServer world = this.minecraft.getSingleplayerServer();
+			if (world != null) {
+				world.execute(() -> HorsingAround.styleChanged(world));
 			}
 		}));
 	}
 
-	private static Component ridingStyle(final HorseConfig.RidingStyle style) {
-		return Component.translatable(KEY + "riding_style." + style.name().toLowerCase(Locale.ROOT));
+	private static Component ridingStyle(final String key, final Enum<?> style) {
+		return Component.translatable(KEY + key + "." + style.name().toLowerCase(Locale.ROOT));
 	}
 
 	/** Supporters wear a cowboy hat and pick its colour; everyone else hears how to get one. */

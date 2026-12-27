@@ -37,6 +37,12 @@ public final class TestMixinPlugin implements IMixinConfigPlugin {
 			//? if <1.21.2 {
 			/*mixins.add("HorseModelAccessor");
 			*///?}
+			// (With Livestock Overhaul: its horses are drawn by GeckoLib.)
+			//? if forge && <1.20.2 || neoforge && <1.21.2 {
+			/*if (TestMixinPlugin.class.getClassLoader().getResource("com/dragn0007/dragnlivestock/entities/util/AbstractOMount.class") != null) {
+				mixins.add("GeoLegProbeMixin");
+			}
+			*///?}
 			// (The store clips' frame timer: they're 26.3's alone.)
 			//? if >=26.3
 			mixins.add("DeltaTrackerTimerAccessor");
