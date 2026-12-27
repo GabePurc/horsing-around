@@ -55,8 +55,8 @@ public abstract class AbstractOMountMixin extends AbstractChestedHorse implement
 	}
 
 	@Override
-	public float horsingaround$endurance() {
-		// (As its own sprint timer has them, at its default of 45 seconds for the least enduring.)
+	public int horsingaround$sprintTime() {
+		// (As its own sprint timer has it.)
 		int more = 0;
 		if ((Object) this instanceof OHorse horse) {
 			more = horse.isWarmbloodedBreed() ? horse.warmbloodSprintAddition : horse.isStockBreed() ? horse.stockSprintAddition
@@ -64,7 +64,7 @@ public abstract class AbstractOMountMixin extends AbstractChestedHorse implement
 		} else if ((Object) this instanceof OMule mule) {
 			more = mule.getBreed() == 0 ? mule.stockSprintAddition : mule.getBreed() == 2 ? mule.draftSprintAddition : 0;
 		}
-		return 1.0F + more / (45.0F * 20.0F);
+		return Math.max(((LivestockCompat.Sprinter) this).horsingaround$maxSprint() + more, 1);
 	}
 
 	@Override

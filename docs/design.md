@@ -19,7 +19,7 @@ it with them before reversing it. "Now" and any number describe one way of doing
   the rider's aim; let go, it swings back (`Freelook`).
 - Hard cuts (user): the further the rider turns the view, the harder the horse cuts, sitting back and slowing, then
   galloping on. Only while ridden on, and never from the horse's own avoidance.
-- Stamina: galloping drains it (about 14 s on a full bar); exhausted, the horse drops to a canter until recovered; jumps
+- Stamina: galloping drains it; exhausted, the horse drops to a canter until recovered; jumps
   cost a little. Shown in the vanilla jump bar's slot, also against HUD mods that move that slot.
 - Vanilla keys only for the core loop. The horse family (`horsingaround:managed` tag: horse, donkey, mule, skeleton and
   zombie horse, and other mods can opt in) gets the new riding. Every other mount rides as in vanilla with no per-tick
@@ -147,11 +147,12 @@ On this mod's setting, the default:
 Its horses, donkeys, mules and unicorns ride as this mod's by default; the server can pick its own riding for them. Its other
 mounts keep its own.
 
-- They keep what is theirs: breeds, coats, tack, seats, second riders, emotes, wagons. A breed's sprint time sets how
-  slowly a gallop tires it, never faster than a vanilla horse. Its unicorns cross lava and take any fall.
+- They keep what is theirs: breeds, coats, tack, seats, second riders, emotes, wagons. A gallop lasts their own sprint
+  time (breed, server setting). Its unicorns cross lava and take any fall.
 - Its models are treated like an animation pack (`LivestockModel`): its walk, trot, run and sprint for our four gaits, at the
   pace over the ground. Its saddle's stirrups are part of the saddle and stay put.
-- Its sprint bar and speed keys go; Left Ctrl and Left Alt are ours.
+- Its sprint bar stays (user, 2026-12-27), showing our stamina. Its speed keys go.
+- Its legs fold and shorten to stay inside the body on slopes (user).
 
 ## Settings and the hat
 

@@ -87,8 +87,10 @@ public final class HorsingAround {
 	private static void sendStyle(final ServerPlayer player) {
 		if (stylesToPick() && Platform.canSend(player, StylePayload.TYPE)) {
 			final HorseConfig config = HorseConfig.get();
-			Platform.send(player, StylePayload.of(
-				config.ridingStyle == HorseConfig.RidingStyle.ICYS, config.livestockRidingStyle == HorseConfig.LivestockRidingStyle.LIVESTOCK));
+			if (LivestockCompat.LOADED) {
+				Platform.send(player, StylePayload.livestock(config.livestockRidingStyle == HorseConfig.LivestockRidingStyle.LIVESTOCK, LivestockCompat.sprintSeconds.getAsInt()));
+			}
+			Platform.send(player, StylePayload.icys(config.ridingStyle == HorseConfig.RidingStyle.ICYS));
 		}
 	}
 }

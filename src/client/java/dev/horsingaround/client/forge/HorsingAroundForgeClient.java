@@ -9,7 +9,6 @@ import dev.horsingaround.client.cosmetic.HatModel;
 import dev.horsingaround.client.cosmetic.Hats;
 import dev.horsingaround.forge.HorsingAroundForge;
 import dev.horsingaround.net.ServerRules;
-import dev.horsingaround.ride.LivestockCompat;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
@@ -110,14 +109,6 @@ public final class HorsingAroundForgeClient {
 			MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, RenderLivingEvent.Pre.class, event -> EpicFightRider.before(event.getPoseStack()));
 			MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, RenderLivingEvent.Pre.class, event -> EpicFightRider.after(event.getPoseStack(), event.isCanceled()));
 			EpicFightHooks.register();
-		}
-		if (LivestockCompat.LOADED) {
-			// (Its sprint bar goes with its own riding: on a horse this mod rides, the jump bar shows how much is left in it.)
-			HorsingAroundForge.listen(net.minecraftforge.client.event.RenderGuiOverlayEvent.Pre.class, event -> {
-				if (LivestockCompat.MOD_ID.equals(event.getOverlay().id().getNamespace()) && event.getOverlay().id().getPath().endsWith("sprint_hud") && HorsingAroundClient.riding()) {
-					event.setCanceled(true);
-				}
-			});
 		}
 		^///?}
 		if (MixinAudit.ENABLED) {

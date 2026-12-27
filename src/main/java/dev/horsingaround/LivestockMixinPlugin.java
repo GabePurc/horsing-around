@@ -25,7 +25,7 @@ public final class LivestockMixinPlugin implements IMixinConfigPlugin {
 			return;
 		}
 		if (!mixinPackage.endsWith(".client.mixin.livestock")) {
-			this.mixins = List.of("AbstractOMountMixin");
+			this.mixins = List.of("AbstractOMountMixin", "CommonConfigMixin", "SprintMixin");
 		} else if (MixinEnvironment.getCurrentEnvironment().getSide() != MixinEnvironment.Side.SERVER) {
 			this.mixins = List.of("AnimationControllerAccessor", "ForgeClientEventsMixin", "GeoEntityRendererMixin", "GaitAnimationMixin");
 		}

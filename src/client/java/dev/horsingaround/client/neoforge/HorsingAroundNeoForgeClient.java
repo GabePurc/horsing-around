@@ -11,7 +11,6 @@ import dev.horsingaround.net.PlayerHatPayload;
 import dev.horsingaround.net.RulesPayload;
 import dev.horsingaround.net.ServerRules;
 import dev.horsingaround.net.StylePayload;
-import dev.horsingaround.ride.LivestockCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
@@ -76,16 +75,6 @@ public final class HorsingAroundNeoForgeClient {
 			NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, RenderLivingEvent.Pre.class, event -> EpicFightRider.before(event.getPoseStack()));
 			NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, RenderLivingEvent.Pre.class, event -> EpicFightRider.after(event.getPoseStack(), event.isCanceled()));
 			EpicFightHooks.register();
-		}
-		*///?}
-		//? if <1.21.2 {
-		/*if (LivestockCompat.LOADED) {
-			// (Its sprint bar goes with its own riding: on a horse this mod rides, the jump bar shows how much is left in it.)
-			NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre.class, event -> {
-				if (LivestockCompat.MOD_ID.equals(event.getName().getNamespace()) && event.getName().getPath().endsWith("sprint_hud") && HorsingAroundClient.riding()) {
-					event.setCanceled(true);
-				}
-			});
 		}
 		*///?}
 		if (MixinAudit.ENABLED) {

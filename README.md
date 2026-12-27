@@ -119,8 +119,8 @@ the settings' Compatibility tab (on a server, the server picks). Pick Horsing Ar
 features still working. Pick Icy's and Horsing Around leaves horses alone.
 
 With [DragN's Livestock Overhaul](https://modrinth.com/mod/dragns-livestock-overhaul) (Forge on Minecraft 1.20.1, NeoForge
-on 1.21.1), its horses, donkeys, mules and unicorns ride this way too, keeping their breeds, coats, tack, emotes and wagons,
-and hardier breeds gallop for longer. Its other animals keep Livestock's own riding, and the settings' Compatibility
+on 1.21.1), its horses, donkeys, mules and unicorns ride this way too, keeping their breeds, coats, tack, emotes, wagons and
+sprint bar, and hardier breeds gallop for longer. Its other animals keep Livestock's own riding, and the settings' Compatibility
 tab gives it back to the horses as well (on a server, the server picks).
 
 With [Realistic Horse Genetics](https://www.curseforge.com/minecraft/mc-mods/realistic-horse-genetics) (Forge, Minecraft

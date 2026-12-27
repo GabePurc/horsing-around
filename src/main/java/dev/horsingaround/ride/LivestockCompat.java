@@ -3,6 +3,7 @@ package dev.horsingaround.ride;
 import dev.horsingaround.HorsingAround;
 import dev.horsingaround.Platform;
 import dev.horsingaround.net.ServerRules;
+import java.util.function.IntSupplier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
@@ -23,16 +24,24 @@ public final class LivestockCompat {
 	public static final boolean LOADED = Platform.isModLoaded(MOD_ID);
 	private static final TagKey<net.minecraft.world.entity.EntityType<?>> HORSES = TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(HorsingAround.MOD_ID, "livestock"));
 
+	/** Its setting for how long a horse sprints, seconds (set by mixin/livestock/CommonConfigMixin). */
+	public static IntSupplier sprintSeconds = () -> 0;
+
 	/** Its mounts (by mixin/livestock/AbstractOMountMixin). */
 	public interface Mount {
 		/** Back to no gait of its own: its gaits are changes to the horse's speed, which this mod's riding sets its pace by. */
 		void horsingaround$dropGaits();
 
-		/** How long its breed can gallop, against the least enduring breeds (1). */
-		float horsingaround$endurance();
+		/** How long it can sprint, ticks: its setting and what its breed adds. */
+		int horsingaround$sprintTime();
 
 		/** Whether no fall hurts it or its rider (its unicorns). */
 		boolean horsingaround$fallsUnhurt();
+	}
+
+	/** Its horses, donkeys, mules and unicorns, each with a sprint timer of its own (by mixin/livestock/SprintMixin). */
+	public interface Sprinter {
+		int horsingaround$maxSprint();
 	}
 
 	private LivestockCompat() {

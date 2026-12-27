@@ -12,15 +12,15 @@ import net.minecraft.world.entity.animal.equine.AbstractHorse;
  * mid-ride for them, which this mod's riding can't take (it sets its gaits from that speed; see mixin/icy), so they are
  * done here instead on the ride's own acceleration, gallop and stamina: the Quarter Horse's burst from a standstill, the
  * Thoroughbred's top end, the Arabian's endurance. They grow with Icy's bond tiers and follow Icy's switch for each.
- * Livestock Overhaul's breeds bring how long they last at a gallop, which its own riding times. Every other horse rides
- * with all of them neutral. Simulated with the rest of the ride, on the rider's client.
+ * Livestock Overhaul's horses gallop for as long as its own riding lets them sprint, by its setting and their breed. Every
+ * other horse rides with all of them neutral. Simulated with the rest of the ride, on the rider's client.
  */
 public final class BreedTraits {
 	static final int NONE = 0;
 	static final int QUARTER = 1;
 	static final int THOROUGHBRED = 2;
 	static final int ARABIAN = 3;
-	/** One of Livestock Overhaul's: only its breed's endurance, set once. */
+	/** One of Livestock Overhaul's: only its endurance. */
 	static final int LIVESTOCK = 4;
 	/** Not worked out yet for this ride state. */
 	static final int UNKNOWN = -1;
@@ -34,11 +34,12 @@ public final class BreedTraits {
 	static void tick(final AbstractHorse horse, final RideState s) {
 		if (s.trait == UNKNOWN) {
 			s.trait = of(horse);
-			if (s.trait == LIVESTOCK) {
-				s.drainScale = 1.0F / (float) Math.sqrt(((LivestockCompat.Mount) horse).horsingaround$endurance());
-			}
 		}
-		if (s.trait == NONE || s.trait == LIVESTOCK) {
+		if (s.trait == LIVESTOCK) {
+			s.effort = 1.0F / (STAMINA_DRAIN_GALLOP * ((LivestockCompat.Mount) horse).horsingaround$sprintTime());
+			return;
+		}
+		if (s.trait == NONE) {
 			return;
 		}
 		final boolean on = IcyCompat.abilityOn(s.trait);
