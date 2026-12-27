@@ -3,7 +3,10 @@ package dev.horsingaround.mixin;
 //? if <1.21.11
 /*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;*/
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import dev.horsingaround.ride.IcyCompat;
 import dev.horsingaround.ride.Mounts;
 import dev.horsingaround.ride.RideState;
 import dev.horsingaround.ride.RideStateHolder;
@@ -21,13 +24,19 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
  */
 @Mixin(value = LivingEntity.class, priority = 1500)
 abstract class LivingEntityMixin {
-	/** A player-ridden horse's collision box is narrowed to about its body's real width (vanilla's is a 1.4-block square). */
+	/** On the bench of a cart no one suffocates, as Icy's mod has it in the back: a cart goes through walls, and the driver only then moves up out of them. */
+	@WrapOperation(method = "baseTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;isInWall()Z"))
+	private boolean horsingaround$benchInWall(final LivingEntity self, final Operation<Boolean> original) {
+		return original.call(self) && (self.getVehicle() == null || !IcyCompat.pullsCart(self.getVehicle()));
+	}
+
+	/** A player-ridden horse's collision box is narrowed to about its body's real width (vanilla's is a 1.4-block square), unless it pulls a cart. */
 	//? if >=1.20.5 {
 	@ModifyReturnValue(method = "getDefaultDimensions", at = @At("RETURN"))
 	//?} else
 	/*@ModifyReturnValue(method = "getDimensions", at = @At("RETURN"))*/
 	private EntityDimensions horsingaround$riddenWidth(final EntityDimensions dimensions) {
-		if ((Object) this instanceof RideStateHolder holder && (holder.horsingaround$ride().narrow || holder.horsingaround$ride().keptNarrow)) {
+		if ((Object) this instanceof RideStateHolder holder && holder.horsingaround$ride().boxNarrowed()) {
 			//? if >=1.20.5 {
 			return new EntityDimensions(dimensions.width() * RideTuning.RIDDEN_WIDTH_SCALE, dimensions.height(), dimensions.eyeHeight(), dimensions.attachments(), dimensions.fixed());
 			//?} else
