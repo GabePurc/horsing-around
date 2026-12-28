@@ -21,6 +21,7 @@ import dev.horsingaround.gametest.harness.context.ClientGameTestContext;
 import dev.horsingaround.gametest.harness.context.TestDedicatedServerConnection;
 import dev.horsingaround.gametest.harness.context.TestDedicatedServerContext;
 import dev.horsingaround.gametest.harness.context.TestServerConnection;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -210,14 +211,25 @@ public final class ServerRideTest implements ClientGameTest {
 			this.stopAndCompare(ctx, input, server, connection, watch, "deep water");
 		}
 
-		// Trampling (decided by the server): chickens in the way of a gallop.
+		// Trampling (decided by the server): chickens in the way of a gallop, whose moves reach the server six at a time, as they
+		// do on a slow connection or a busy computer.
 		x = this.nextLane();
 		this.mount(ctx, server, connection, x);
 		for (int i = 0; i < 4; i++) {
 			server.runCommand(String.format(Locale.ROOT, "summon minecraft:chicken %d.5 %d %d {NoAI:1b,Tags:[\"victim\"]}", x, GROUND, -30 - i * 6));
 		}
 		gallop(ctx, input, modded);
-		ctx.waitTicks(80);
+		final StringBuilder seen = new StringBuilder();
+		for (int i = 0; i < 84; i++) {
+			final boolean hears = i % 6 == 5;
+			server.runOnServer(s -> {
+				hear(s, hears);
+				if (s.getPlayerList().getPlayers().get(0).getVehicle() instanceof AbstractHorse horse) {
+					seen.append(String.format(Locale.ROOT, " %d:%d:%.1f:%.2f", s.getTickCount(), horse.tickCount, horse.getZ(), ((RideStateHolder) horse).horsingaround$ride().serverPace));
+				}
+			});
+			ctx.waitTick();
+		}
 		final int hurt = 4 - server.computeOnServer(s -> {
 			int unhurt = 0;
 			for (final Entity e : s.overworld().getAllEntities()) {
@@ -228,8 +240,38 @@ public final class ServerRideTest implements ClientGameTest {
 			return unhurt;
 		});
 		check("galloping tramples chickens in the way (of 4)", hurt, 2, 4);
+		if (hurt < 2) {
+			log("    what the server saw (its tick:the horse's:where along:pace):%s", seen);
+		}
 		server.runCommand("kill @e[type=minecraft:chicken]");
 		this.stopAndCompare(ctx, input, server, connection, watch, "trampling");
+	}
+
+	/** Whether the server reads what the rider's client sends as it comes, or holds it until it does again. */
+	private static void hear(final MinecraftServer server, final boolean hears) {
+		try {
+			final Object connection = field(server.getPlayerList().getPlayers().get(0).connection, net.minecraft.network.Connection.class);
+			((io.netty.channel.Channel) field(connection, io.netty.channel.Channel.class)).config().setAutoRead(hears);
+			if (hears) {
+				// (Read on the network's own thread.)
+				Thread.sleep(20);
+			}
+		} catch (final ReflectiveOperationException | InterruptedException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** The object's field of that type (the class it is in differs between versions). */
+	private static Object field(final Object owner, final Class<?> type) throws ReflectiveOperationException {
+		for (Class<?> c = owner.getClass(); c != null; c = c.getSuperclass()) {
+			for (final java.lang.reflect.Field field : c.getDeclaredFields()) {
+				if (field.getType() == type) {
+					field.setAccessible(true);
+					return field.get(owner);
+				}
+			}
+		}
+		throw new NoSuchFieldException(type.getName());
 	}
 
 	/** Stops, lets the server catch up, and checks it accepted every move and agrees where the horse is. */

@@ -171,6 +171,10 @@ dependencies {
 	if (withLivestock) {
 		project.livestock_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
 	}
+	// -Pleawind: Leawind's Third Person and what it runs on (leawind_mods), for its client test (-Ptests=thirdperson).
+	if (project.hasProperty("leawind") && project.hasProperty("leawind_mods")) {
+		project.leawind_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
+	}
 	// -Pmusket: ewewukek's Musket Mod and the Cloth Config it needs (musket_mods), for a rider's aim (-Ptests=ride -Psections=hands).
 	if (project.hasProperty("musket") && project.hasProperty("musket_mods")) {
 		project.musket_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }

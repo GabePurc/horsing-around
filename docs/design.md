@@ -9,8 +9,7 @@ it with them before reversing it. "Now" and any number describe one way of doing
   hard then backs up. A double tap of W (user, 2026-10-18) steps up too and rides on with W let go, until S. Speeds are
   multiples of each horse's own speed attribute, so breeding matters; canter a little below vanilla top speed, gallop a
   little above.
-- Momentum: gradual acceleration and coasting, harder braking. Roughly 2 s of spurring to a full gallop; from one, about
-  2 s to coast to a stop and under 1 s braking. A head-on wall hit at speed sheds momentum; a graze slips past.
+- Momentum: gradual acceleration and coasting, harder braking. A head-on wall hit at speed sheds momentum; a graze slips past.
 - Turning (user): the horse shifts its weight before it turns; turn rate is grip-limited, so a gallop turn is wide. Now: a
   weight commitment leads, head first, and the bank follows (up to 15 degrees).
 - Steering (user): the horse heads where the rider looks and never pulls the view. W+A/D ride 45 degrees off the view; A
@@ -55,9 +54,8 @@ it with them before reversing it. "Now" and any number describe one way of doing
 - It stays out of the way: no steering at a walk; walls alongside and cliff edges untouched; safe drops, water landings
   and jumpable gaps left to the rider.
 - Ways through (user): an efficient line that keeps the rider's intent and loses the least momentum, and stays cheap.
-  Tight streets: no swaying, no scraping. Now: candidate paths played out with the horse's real steering and momentum,
-  replanned every other tick, only while something is in the way, with no allocation (`Awareness.plan`).
-- Ridden, the box narrows to about the body's width so it threads 1-block gaps.
+  Tight streets: no swaying, no scraping. Now: candidate paths played out with the horse's own steering (`Awareness.plan`).
+- Ridden, the box narrows to about the body's width so it threads 1-block gaps; pulling a cart, it stays whole.
 - Tests must stand up to messy generated terrain, not just perfect lanes (user).
 
 ## Body, legs and steps
@@ -75,8 +73,7 @@ it with them before reversing it. "Now" and any number describe one way of doing
   a run a step comes in through the stride without a pop.
 - No clipping between horse and rider (user): the horse reaches its neck forward, then the rider folds less.
 - Known limits: on a slope of full blocks a leg can't reach a 1-block riser, so the horse scrambles; trotting down one, a
-  hoof hangs briefly after each landing (user: kept). With no animation pack the walk hardly strides: up stairs
-  the hooves glide over the treads' edges in pairs (user, 2026-11-11: kept).
+  hoof hangs briefly after each landing (user: kept). With no animation pack the hooves glide up stairs in pairs (user: kept).
 
 ## Rider
 
@@ -119,13 +116,16 @@ On this mod's setting, the default:
   change that is off (gaits, auto-ride, swim boost, mid-ride speed swings); bond, tack, carts and models stay.
 - Its speed abilities return on this mod's gaits and stamina (user, 2026-11-01, `BreedTraits`): the Quarter Horse's burst
   from a standstill, the Thoroughbred's faster gallop after 5 s flat out (tiring faster), the Arabian's endurance. Its
-  charge is the trample, bashing hostile mobs as hard as Icy's.
+  charge bashes hostile mobs only, and the horse keeps its pace.
 - Its models are treated like an animation pack: the rider rides their measured motion, only this mod's lean banks them,
   the ride's legs, neck, tail and stirrups go on them, and the ride tilts on legs measured from the model.
 - Its gear works (user, 2026-11-02): a cart's riders sit square on its bench, heads turning as a neck does. A cart turns as a real one does
-  and the horse pulls it (`CartTrail`): wheels don't slide sideways, the shafts hold the horse close, so it turns wide, tighter
-  the slower it goes (user), and starts and stops slower. Backing up, the rig comes round to where the rider looks and stops at
-  walls. In a working Glidewing Harness no drop is refused and legs keep still in the air. In horseshoes powder snow is ground.
+  and the horse pulls it (`CartTrail`): wheels don't slide sideways, it turns wide, tighter the slower it goes (user), and starts
+  and stops slower. Backing up, the rig comes round to where the rider looks and stops at
+  walls. It backs up steps of up to 3 blocks, out of holes (user, 2026-12-27); stuck, it
+  turns on the spot. Over a trot it jumps holes by itself, the cart carried
+  across (user); it refuses drops with no way out (`WayOut`). A bench inside rock puts its driver on the horse.
+  In a working Glidewing Harness no drop is refused and legs keep still in the air. In horseshoes powder snow is ground.
 - A cart lies on its wheels (user, 2026-11-06): each rolls on the ground under it and the cart leans by them, across too. A
   wagon goes on its four, a two-wheeled cart on its two, so a horse's jump doesn't lift them; it tilts towards the hitch, only as
   far as a cart tilts on a hill (42 degrees), and the shafts reach for the horse below or above it. Three wheels down,

@@ -31,11 +31,16 @@ public final class CameraMods {
 	/** Shoulder Surfing Reloaded is installed, and its API is one this build knows (off for good once a call doesn't fit). */
 	private static boolean shoulderSurfing = Platform.isModLoaded("shouldersurfing");
 	/**
-	 * Perspective API is installed (Leawind's Third Person runs on it), with an API this build knows. It owns the view: F5
+	 * Perspective API is installed (Leawind's Third Person 3.x runs on it), with an API this build knows. It owns the view: F5
 	 * cycles its views, and it sets the game's camera type to match the one it shows.
 	 */
 	private static boolean perspectiveApi = Platform.isModLoaded("perspective_api") && PerspectiveApi.IS_CURRENT != null;
 	private static final boolean LEAWIND = Platform.isModLoaded("leawind_third_person");
+	/**
+	 * Leawind's Third Person is a 2.x, with a state this build knows (off for good once a call doesn't fit). It takes over the
+	 * game's own third person from behind, without Perspective API: 2.x are its stable releases, 3.x its betas.
+	 */
+	private static boolean leawind2 = LEAWIND && Leawind2.AVAILABLE != null && Leawind2.THIRD_PERSON != null;
 	/** Spatial GUI is installed, with an API this build knows (off for good once a call doesn't fit). */
 	private static boolean spatialGui = Platform.isModLoaded("spatial_gui") && SpatialGui.ACTIVE != null && SpatialGui.CLOSING != null;
 	/** F5 was down at the end of the last tick. */
@@ -125,7 +130,7 @@ public final class CameraMods {
 	 */
 	public static void setCameraType(final Minecraft minecraft, final CameraType type) {
 		if (perspectiveApi) {
-			PerspectiveApi.held = type == CameraType.FIRST_PERSON ? null : LEAWIND ? PerspectiveApi.LEAWIND : PerspectiveApi.THIRD_PERSON_BACK;
+			PerspectiveApi.held = type == CameraType.FIRST_PERSON ? null : LEAWIND && !leawind2 ? PerspectiveApi.LEAWIND : PerspectiveApi.THIRD_PERSON_BACK;
 			return;
 		}
 		if (shoulderSurfing) {
@@ -149,6 +154,15 @@ public final class CameraMods {
 
 	/** Leawind's Third Person shows its view, placing the camera itself. */
 	private static boolean leawindView() {
+		if (leawind2) {
+			try {
+				return (boolean) Leawind2.AVAILABLE.invokeExact() && (boolean) Leawind2.THIRD_PERSON.invokeExact();
+			} catch (final Throwable e) {
+				leawind2 = false;
+				LoggerFactory.getLogger("horsingaround").warn("Leawind's Third Person isn't one this version knows; the riding camera won't step aside for it", e);
+				return false;
+			}
+		}
 		if (!LEAWIND || !perspectiveApi) {
 			return false;
 		}
@@ -187,6 +201,23 @@ public final class CameraMods {
 		private static @Nullable MethodHandle find(final String name) {
 			try {
 				return MethodHandles.publicLookup().findStatic(Class.forName(API), name, MethodType.methodType(boolean.class));
+			} catch (final ReflectiveOperationException | LinkageError e) {
+				return null;
+			}
+		}
+	}
+
+	/** Leawind's Third Person 2.x, found by name (only looked up when Leawind's is installed; its 3.x has other packages). */
+	private static final class Leawind2 {
+		private static final String PACKAGE = "com.github.leawind.thirdperson.";
+		/** {@code ThirdPerson.isAvailable()}: it is turned on, in a world. */
+		static final @Nullable MethodHandle AVAILABLE = find("ThirdPerson", "isAvailable");
+		/** {@code ThirdPersonStatus.isRenderingInThirdPerson()}: its view shows (not while it dips into first person). */
+		static final @Nullable MethodHandle THIRD_PERSON = find("ThirdPersonStatus", "isRenderingInThirdPerson");
+
+		private static @Nullable MethodHandle find(final String owner, final String name) {
+			try {
+				return MethodHandles.publicLookup().findStatic(Class.forName(PACKAGE + owner, false, CameraMods.class.getClassLoader()), name, MethodType.methodType(boolean.class));
 			} catch (final ReflectiveOperationException | LinkageError e) {
 				return null;
 			}

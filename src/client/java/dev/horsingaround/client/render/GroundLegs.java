@@ -235,7 +235,7 @@ public final class GroundLegs {
 				// catching up with ground it couldn't see coming.
 				// (Against the lower edge of the sole: rocking in its stride, a hoof's toe or heel dips below its middle.)
 				final double lowest = Math.min(sole, Math.min(edge(ride, part, leg, -leg.soleHalf), edge(ride, part, leg, leg.soleHalf)));
-				final float under = Double.isNaN(target) || now == Double.NEGATIVE_INFINITY || heave && i < 2 ? 0.0F : (float) Mth.clamp(now - lowest, 0.0, most);
+				final float under = Double.isNaN(target) || now == Double.NEGATIVE_INFINITY || heave && i < 2 != ride.bankBack ? 0.0F : (float) Mth.clamp(now - lowest, 0.0, most);
 				final float goal = Math.max(draw, under);
 				draw = spring(ride.legRise[i], ride.legRiseVelocity, i, goal, dt, goal < ride.legRise[i] ? HOOF_SET_TIME : HOOF_TIME);
 				final float least = Math.max(under - HOOF_SINK, 0.0F);
@@ -255,7 +255,7 @@ public final class GroundLegs {
 				// (Only the ground under a hoof holds the body up at once; the lift to clear what is ahead doesn't.)
 				final double under = now - sole;
 				found = true;
-				if (!heave || i >= 2) {
+				if (!heave || i < 2 == ride.bankBack) {
 					missing = Math.max(missing, under - drawMax);
 				}
 				// Standing: not lifted by the stride, and over ground in reach (not stepping off a drop, or over the ground

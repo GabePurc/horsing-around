@@ -1,12 +1,12 @@
 # Testing
 
-A wrong check: fix it and say so in the PR. Feel numbers changed on purpose: update the targets.
+Fix a wrong check and say so in the PR. Feel numbers changed on purpose: update targets.
 
 ## Client tests (every build)
 
 `./gradlew :<version>[-neoforge|-forge]:runClientGameTest` runs these; all fail on server corrections ("moved wrongly")
 and log warnings. They run on this project's harness (`gametest/harness`, from Fabric API's). Loader differences sit in `TestEnv`, `gametest/neoforge` and `gametest/forge`, version ones in conditions
-(shared ones in `Versions`; version-only mixins come from the mixin configs' plugins).
+(shared ones in `Versions`; version-only mixins: the configs' plugins).
 
 - `RideFeelTest` (`ride`): every mechanic in hand-built lanes, with simulated keys.
 - `TerrainRideTest` (`terrain`): built natural terrain ridden as a player would, tracing any crash, hurt or dead end.
@@ -66,7 +66,7 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
 - `-Pprofile`, any run: a Java Flight Recording (`horsingaround-profile.jfr`, run folder).
 - `-Ptests=store`: films the README's clips and stills in a generated world (`StoreMediaTest`, `FilmCamera`; `-Pscenario=gaits,river`
   for some), with ATMOSPHERICS for the sky. `scripts/store-media.sh` turns them into `docs/media/`, as MP4 and animated WebP. Every
-  client test run clears `build/run/clientGameTest`, so encode before the next run. Stills may use shaders; clips not (user).
+  client test run clears `build/run/clientGameTest`, so encode first. Stills may use shaders, not clips (user).
 - `-Psmooth=<folder>`, any client test run: how sharply each drawn part (body, tilt, lean, camera, legs) changes pace, by
   section (`SmoothProbe`); `-PsmoothDump=<names>` adds the frames round the hardest.
 - `-PshaderPack=<zip>`, any 26.3 client test run: Iris with that pack (its shadows come first only up to 1.21.11).
@@ -106,7 +106,7 @@ Horse mods with no 26.3 build run in dev games on their own (`gradle/client-test
 Livestock's tests take sections; `hills`: `MountsTest` runs only hills, taming.
 
 The `realcamera` pack rides first person over steps in each of Real Camera's modes (`RealCameraTest`). Leawind's Third Person
-stops at 26.2: `-Pleawind -Ptests=thirdperson` (Fabric 1.20.1, 1.21.1, 26.2).
+stops at 26.2: `-Pleawind -Ptests=thirdperson` (Fabric 1.20.1, 1.21.1, 26.2; NeoForge 1.21.1 has its 2.x).
 The `spatialgui` pack opens screens from the saddle (`SpatialGuiTest`, on the real clock Spatial GUI eases by); before 26.3,
 `-PspatialGui -Ptests=spatialgui`.
 

@@ -10,16 +10,14 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A ridden horse moving faster than a walk tramples small creatures it runs through: harmless at a walk, building to
- * about four hearts at a full gallop, with a knock aside. Never players or the rider's own pets. One of Icy's Better
- * Horses' breeds bashes hostile mobs of any size too, as hard as Icy's charge would (user decision, 2026-11-01). Server
- * side.
+ * about four hearts at a full gallop, with a knock aside. Never players or the rider's own pets. Server side. (Icy's Better
+ * Horses' breeds bash bigger hostile mobs with Icy's own charge: mixin/icy/HorseCombatMixin.)
  */
 public final class Trample {
 	/** Ticks the ground speed is measured over (a power of two). */
@@ -31,6 +29,7 @@ public final class Trample {
 	public static void tick(final AbstractHorse horse, final RideState s, final ServerLevel level) {
 		if (!TRAMPLE || !(horse.getControllingPassenger() instanceof Player rider)) {
 			s.trampleSamples = 0;
+			s.serverPace = 0.0F;
 			return;
 		}
 		// The rider's client moves the horse, and its moves reach the server unevenly (two in one tick, none the next),
@@ -46,15 +45,17 @@ public final class Trample {
 		final double spanZ = z - s.trampleZ[(slot - span) & (WINDOW - 1)];
 		s.trampleX[slot] = x;
 		s.trampleZ[slot] = z;
-		if (span == 0 || dx * dx + dz * dz > 4.0) {
-			// Just mounted, or teleported: start measuring from here.
+		if (span == 0 || dx * dx + dz * dz > 25.0) {
+			// Just mounted, or teleported (not two moves of a fast horse in one tick): start measuring from here.
 			s.trampleSamples = 1;
+			s.serverPace = 0.0F;
 			return;
 		}
 		if (span < WINDOW) {
 			s.trampleSamples = span + 1;
 		}
 		final float speed = (float) (Math.sqrt(spanX * spanX + spanZ * spanZ) / span);
+		s.serverPace = speed;
 		final float fraction = speed / topSpeed(horse);
 		if (fraction <= TRAMPLE_MIN_SPEED) {
 			return;
@@ -66,29 +67,21 @@ public final class Trample {
 		}
 		final AABB box = horse.getBoundingBox().expandTowards(dx, 0.0, dz).inflate(0.1, 0.0, 0.1);
 		trampler = rider;
-		bashing = IcyCompat.bashes(horse, rider);
 		final List<Entity> victims = level.getEntities(horse, box, TRAMPLEABLE);
 		trampler = null;
 		if (victims.isEmpty()) {
 			return;
 		}
-		// One of Icy's Better Horses' breeds charges as its mod has it (its charge is off on this mod's riding; see
-		// mixin/icy): as hard as its class and armour bash, and as far.
-		float hit = damage;
-		float knock = TRAMPLE_KNOCKBACK * strength;
-		if (bashing && IcyCompat.bash(horse, BASH)) {
-			hit = (float) BASH[0] * strength;
-			knock *= (float) BASH[1];
-		}
+		final float knock = TRAMPLE_KNOCKBACK * strength;
 		final DamageSource source = level.damageSources().mobAttack(horse);
 		for (final Entity entity : victims) {
 			final LivingEntity victim = (LivingEntity) entity;
 			//? if >=1.21.2 {
-			if (victim.hurtServer(level, source, hit)) {
+			if (victim.hurtServer(level, source, damage)) {
 			//?} else
-			/*if (victim.hurt(source, hit)) {*/
+			/*if (victim.hurt(source, damage)) {*/
 				//? if >=26.2 {
-				victim.knockback(knock, horse.getX() - victim.getX(), horse.getZ() - victim.getZ(), source, hit);
+				victim.knockback(knock, horse.getX() - victim.getX(), horse.getZ() - victim.getZ(), source, damage);
 				//?} else
 				/*victim.knockback(knock, horse.getX() - victim.getX(), horse.getZ() - victim.getZ());*/
 			}
@@ -97,16 +90,13 @@ public final class Trample {
 
 	/** The rider of the horse being looked at (server thread only), so the filter needn't be a new lambda every tick. */
 	private static @Nullable Player trampler;
-	/** Whether that horse bashes hostile mobs too (IcyCompat#bashes), and with what (IcyCompat#bash). */
-	private static boolean bashing;
-	private static final double[] BASH = new double[2];
 	private static final Predicate<Entity> TRAMPLEABLE = entity -> isTrampleable(entity, trampler);
 
 	private static boolean isTrampleable(final Entity entity, final @Nullable Player rider) {
 		return entity instanceof LivingEntity living
 			&& living.isAlive()
 			&& !(entity instanceof Player)
-			&& (entity.getBbWidth() <= TRAMPLE_MAX_WIDTH && entity.getBbHeight() <= TRAMPLE_MAX_HEIGHT || bashing && entity instanceof Enemy)
+			&& entity.getBbWidth() <= TRAMPLE_MAX_WIDTH && entity.getBbHeight() <= TRAMPLE_MAX_HEIGHT
 			&& !entity.isPassengerOfSameVehicle(rider)
 			&& !(entity instanceof OwnableEntity pet && pet.getOwner() == rider);
 	}

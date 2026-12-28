@@ -201,6 +201,59 @@ final class Scene {
 		throw new IllegalStateException("Icy's cart was not given");
 	}
 
+	/** Whether the server reads what the rider's client sends as it comes, or holds it until it does again: moves come unevenly over the internet. */
+	static void hear(final MinecraftServer server, final boolean hears) {
+		try {
+			final Object connection = field(server.getPlayerList().getPlayers().get(0).connection, net.minecraft.network.Connection.class);
+			((io.netty.channel.Channel) field(connection, io.netty.channel.Channel.class)).config().setAutoRead(hears);
+		} catch (final ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** The object's field of that type, by type as names differ between versions. */
+	private static Object field(final Object owner, final Class<?> type) throws ReflectiveOperationException {
+		for (Class<?> c = owner.getClass(); c != null; c = c.getSuperclass()) {
+			for (final java.lang.reflect.Field field : c.getDeclaredFields()) {
+				if (field.getType() == type) {
+					field.setAccessible(true);
+					return field.get(owner);
+				}
+			}
+		}
+		throw new NoSuchFieldException(type.getName());
+	}
+
+	private static net.minecraft.world.entity.monster.Monster husk;
+
+	/** -Picy: a husk on the line of the galloping horse, for Icy's charge to bash. */
+	static void husk(final MinecraftServer server) {
+		// (The world is peaceful: there it would vanish.)
+		command(server, "difficulty easy");
+		final ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+		final Entity horse = player.getVehicle();
+		husk = summon(server, player.level() instanceof ServerLevel level ? level : null, net.minecraft.world.entity.monster.Monster.class, "husk",
+			horse.getX(), horse.getY(), horse.getZ() + 10.0, "NoAI:1b,");
+	}
+
+	/** Bashed by Icy's own charge, and the horse not slowed for it: this mod's hooks on the charge fit. */
+	static void bashed(final MinecraftServer server) {
+		final net.minecraft.world.damagesource.DamageSource source = husk.getLastDamageSource();
+		if (source == null || !source.getMsgId().contains("horse_bash")) {
+			throw new IllegalStateException("Icy's charge didn't bash the husk ridden into (hurt by " + (source == null ? "nothing" : source.getMsgId()) + ", " + number(husk.getHealth()) + " health left), "
+				+ number(server.getPlayerList().getPlayers().get(0).getZ() - husk.getZ()) + " blocks past it");
+		}
+		final AbstractHorse horse = (AbstractHorse) server.getPlayerList().getPlayers().get(0).getVehicle();
+		// (To 40%, on top of the cart's weight, which leaves it 70%.)
+		final double speed = horse.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED)
+			/ horse.getAttributeBaseValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+		if (speed < 0.6) {
+			throw new IllegalStateException("Icy's charge slowed the horse to " + number(speed) + " of its speed");
+		}
+		husk.discard();
+		command(server, "difficulty peaceful");
+	}
+
 	/** A trench a block deep under where the cart's wheel to the east stands, behind the horse; and the ground back. */
 	static void trench(final MinecraftServer server) {
 		command(server, "fill 1 " + (groundY - 1) + " -8 1 " + (groundY - 1) + " -1 minecraft:air");
