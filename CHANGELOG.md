@@ -2,6 +2,31 @@
 
 Each version's notes are written to paste straight into the store version pages.
 
+## 0.8.3
+
+Fixes the third-person camera with Leawind's Third Person 2.x, and makes it much harder to get a cart or wagon from Icy's Better Horses stuck in a hole or a cave.
+
+### Changed
+- **Carts and wagons** (with Icy's Better Horses):
+  - Hold S to back out of a hole. With a cart, your horse now backs up steps as high as 3 blocks, so you don't have to turn the cart around.
+  - Ridden faster than a trot, your horse jumps a hole in its way when there's ground to land on beyond it, and the cart comes across level. At a trot or slower it never jumps by itself.
+  - Your horse refuses to pull a cart down a deep drop it couldn't get out of again.
+  - If the cart is stuck, your horse turns on the spot and drags it around.
+
+### Fixed
+- **With Leawind's Third Person 2.x:** in third person, the view turns with your mouse while you ride, and drawing a bow no longer pulls it upwards. Your horse heads where Leawind's camera looks. Leaving a world from the saddle no longer crashes the game.
+- **With Icy's Better Horses:**
+  - Driving a cart under a low ceiling, you no longer suffocate with room above you.
+  - A cart no longer vanishes when you look up at it from close below.
+  - Backing a cart past a tree or a corner, it no longer stops when only one wheel would catch.
+
+## 0.8.2
+
+Fixes horses that stopped dead on a slab with lava or powder snow under it.
+
+### Fixed
+- **Your horse no longer stops dead on a floor with something dangerous under it.** Riding over slabs, dirt paths or trapdoors with lava, magma or powder snow underneath, it now carries on, and steps up onto them too. Before, it froze in place until you jumped. It still stops short of a hazard with nothing over it.
+
 ## 0.8.1
 
 Fixes a crash on opening a world with MineColonies, and Icy's Better Horses on Forge and NeoForge, where you sat between your horse and the cart you were driving. Riders also look right with Epic Fight, ewewukek's Musket Mod and a spyglass, and Spatial GUI's screens open properly from the saddle.

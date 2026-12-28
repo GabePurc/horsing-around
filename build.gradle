@@ -154,6 +154,11 @@ dependencies {
 	icyMods.each { auditMods it }
 }
 def auditJvmArgs = ["-Dhorsingaround.audit=true", "-Dmixin.debug.countInjections=true"]
+// Mojang's launcher and Loom's dev runs give the client this; Loom's production runs don't. Without it native code (graphics
+// drivers, FreeType) can run out of stack, and the game dies without a crash report (0xC0000005 or 0xC0000409 on Windows).
+tasks.withType(net.fabricmc.loom.task.prod.ClientProductionRunTask).configureEach {
+	jvmArgs.add("-XX:StackShadowPages=32")
+}
 def auditTasks = ["Client": net.fabricmc.loom.task.prod.ClientProductionRunTask, "Server": net.fabricmc.loom.task.prod.ServerProductionRunTask]
 auditTasks.each { side, type ->
 	def auditDir = rootProject.layout.buildDirectory.dir("run/audit/${mc}/${side.toLowerCase()}").get().asFile

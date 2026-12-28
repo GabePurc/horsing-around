@@ -26,14 +26,14 @@ features need the user's OK (see `AGENTS.md`); each feel change ends with the us
 
 ## Flaky or tight checks
 
-Each needs a look: a real fault, or a limit to set from the stride itself.
+Each needs a look: a real fault, or a limit to set from the stride.
 
 - "All three mob riders still mounted": the skeleton ended up on foot in 3 of 20 runs, once even 8 blocks apart behind glass, so
   probably not the spear.
 - "Trotting up a slope of full blocks": median 0.116-0.135 against 0.12 in Icy's (its trot lifts the hooves higher), failing over
-  half of runs; 0.096-0.133 without, failing 2 of 28. Its "never far above": 0.94-0.98 against 1.0; 1.20.4 went 1.004-1.005 in 2 of 3.
+  half of runs; 0.096-0.133 without, failing 2 of 28. Its "never far above": 0.94-0.98 against 1.0; 1.20.2, 1.20.4 up to 1.005.
   Walking up, before 1.21.4: 0.110-0.121; up stair blocks, the 90th percentile 0.224-0.253 against 0.25.
-- 1.21.5 trampled 0 of 4 chickens (once); 1.21.3 Forge too (2026-12-23, passed on a rerun).
+- The animation pack trampled 0 of 4 chickens (once in 200).
 - 1.20.1: the drawn horse bumps on a landing (0.37 against 0.3): PR 204.
 - A game hung closing a world (26.2, once): client and server wait on each other (`ThreadingImpl`).
 - Icy's "up a 1-block step at a walk", no hoof in the step: -0.081 to -0.091 against -0.08 in a quarter of runs.

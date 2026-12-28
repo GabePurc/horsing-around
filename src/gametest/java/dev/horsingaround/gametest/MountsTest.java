@@ -575,7 +575,7 @@ public final class MountsTest implements ClientGameTest {
 	/**
 	 * Icy's breeds' speed abilities on this mod's riding (BreedTraits), each against a breed without one (an American
 	 * Paint): the Quarter Horse's burst from a standstill, the Thoroughbred's top end, the Arabian's endurance; and Icy's
-	 * charge, now the trample's, bashing a hostile mob too big to trample.
+	 * charge bashing a hostile mob too big to trample.
 	 */
 	private void icyTraits(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
 		section("Icy's Better Horses: breed traits on this mod's riding");
