@@ -42,6 +42,38 @@ public class TestDedicatedServerContextImpl extends TestServerContextImpl implem
 	public TestDedicatedServerConnection connect() {
 		ThreadingImpl.checkOnGametestThread("connect");
 
+		startConnecting();
+		//? if <1.20.2 {
+		/*// Until 1.20.2 the game's first two packets to a server can race (Connection.sendPacket): the second stops the
+		// connection reading as the first starts it again, and nothing the server says is read until it times out, 30 seconds
+		// on. Mostly on a game's first join, its code still slow. Joins again, as a player would.
+		for (int again = 0; again < 2 && !joined(); again++) {
+			System.out.println("[gametest] the join was dropped before the world loaded: joining again");
+			startConnecting();
+		}
+		*///?}
+
+		ClientGameTestImpl.waitForWorldLoad(context);
+
+		return new TestDedicatedServerConnectionImpl(context, this);
+	}
+
+	//? if <1.20.2 {
+	/*private boolean joined() {
+		for (int i = 0; i < net.minecraft.SharedConstants.TICKS_PER_MINUTE; i++) {
+			if (context.computeOnClient(client -> client.level != null)) {
+				return true;
+			}
+			if (context.computeOnClient(client -> client.gui.screen() instanceof net.minecraft.client.gui.screens.DisconnectedScreen)) {
+				return false;
+			}
+			context.waitTick();
+		}
+		return true;
+	}
+	*///?}
+
+	private void startConnecting() {
 		context.runOnClient(client -> {
 			//? if >=1.20.2 {
 			final var serverInfo = new ServerData("localhost", getConnectionAddress(), ServerData.Type.OTHER);
@@ -52,10 +84,6 @@ public class TestDedicatedServerContextImpl extends TestServerContextImpl implem
 			//?} else
 			/*ConnectScreen.startConnecting(client.gui.screen(), client, ServerAddress.parseString(getConnectionAddress()), serverInfo, false);*/
 		});
-
-		ClientGameTestImpl.waitForWorldLoad(context);
-
-		return new TestDedicatedServerConnectionImpl(context, this);
 	}
 
 	private String getConnectionAddress() {

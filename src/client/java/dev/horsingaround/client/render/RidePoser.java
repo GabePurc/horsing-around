@@ -180,45 +180,19 @@ public final class RidePoser {
 		final float hy = (float) (Mth.lerp(partialTicks, horse.yOld, horse.getY()) - state.y);
 		final float hz = (float) (Mth.lerp(partialTicks, horse.zOld, horse.getZ()) - state.z);
 		drawSeat(entity, horse, s, saddle, partialTicks, hx, hy, hz);
-		s.seatForward = (seatX - hx) * fx + (seatZ - hz) * fz;
-		s.seatUp = seatY - hy;
-		// Room between the horse's head and the rider (a jump, a steep climb): too close, the horse stretches its neck
-		// forward, as a jumping horse does, and if that isn't enough the rider folds less over the neck.
-		ROOM_HORSE.set(hx + shiftX, hy + bodyLift, hz + shiftZ);
-		ROOM_SEAT.set(seatX, seatY + RIDER_SEAT_HEIGHT, seatZ);
-		final float neck = neckCounter(pitch);
-		final float step = 1.0F / ROOM_STEPS;
-		// (Each to just where there is room, between the last step without and the first with: stepped, they moved in jerks.)
-		float reach = NECK_REACH_MAX * Mth.DEG_TO_RAD;
-		float tight = 0.0F;
-		for (int k = 0; k <= ROOM_STEPS; k++) {
-			final float room = room(neck + reach * k * step, riderPitch);
-			if (room >= 0.0F) {
-				reach *= k == 0 ? 0.0F : (k - 1 + tight / (tight - room)) * step;
-				break;
-			}
-			tight = room;
+		// (The horse's state follows the rider in front: another behind, on a horse that carries two, is only posed. Sharing it,
+		// whichever was drawn last had the seat, the room to the neck and the bow.)
+		final boolean front = horse.getFirstPassenger() == entity;
+		if (front) {
+			s.seatForward = (seatX - hx) * fx + (seatZ - hz) * fz;
+			s.seatUp = seatY - hy;
+			findRoom(horse, s, partialTicks, hx, hy, hz);
 		}
-		final float dt = roomStep(s, horse.tickCount + partialTicks);
-		s.neckReachRate = ease(s.neckReachRate, s.neckReach, reach, dt);
-		s.neckReach = Math.max(s.neckReach + s.neckReachRate * dt, 0.0F);
-		// (Against the neck where it is reaching to, not where it has got to: while it was on its way the rider sat back
-		// for it as well, a jerk back and a slow fold forward again.)
-		float sitBack = SIT_BACK_MAX * Mth.DEG_TO_RAD;
-		tight = 0.0F;
-		for (int k = 0; k <= ROOM_STEPS; k++) {
-			final float room = room(neck + reach, riderPitch + sitBack * k * step);
-			if (room >= 0.0F) {
-				sitBack *= k == 0 ? 0.0F : (k - 1 + tight / (tight - room)) * step;
-				break;
-			}
-			tight = room;
+		final float seatedPitch = riderPitch + (front ? s.sitBack : 0.0F);
+		if (front) {
+			room(neckCounter(pitch) + s.neckReach, seatedPitch);
+			s.headGap = roomHeadGap;
 		}
-		s.sitBackRate = ease(s.sitBackRate, s.sitBack, sitBack, dt);
-		s.sitBack = Math.max(s.sitBack + s.sitBackRate * dt, 0.0F);
-		final float seatedPitch = riderPitch + s.sitBack;
-		room(neck + s.neckReach, seatedPitch);
-		s.headGap = roomHeadGap;
 		RIDER_ROTATION.rotationAxis(riderBank, fx, 0.0F, fz).rotateAxis(seatedPitch, rx, 0.0F, rz);
 		pose.horsingaround$setPose(seatX, seatY, seatZ, RIDER_ROTATION.x, RIDER_ROTATION.y, RIDER_ROTATION.z, RIDER_ROTATION.w, 0.0F, RIDER_SEAT_HEIGHT, 0.0F);
 
@@ -235,13 +209,15 @@ public final class RidePoser {
 		state.yRot = Mth.clamp(Mth.wrapDegrees(headYaw - horseYaw), -LOOK_LIMIT, LOOK_LIMIT);
 		final float twist = Mth.clamp(state.yRot * TORSO_TWIST, -TORSO_TWIST_MAX, TORSO_TWIST_MAX) * Mth.DEG_TO_RAD;
 		final float lift = saddle.lift * (0.5F + 0.5F * saddle.limbSpeed);
-		final float release = bowRelease(entity, s, horse.tickCount + partialTicks, partialTicks);
+		final float release = front ? bowRelease(entity, s, horse.tickCount + partialTicks, partialTicks) : 0.0F;
 		pose.horsingaround$setRider(-lift * HAND_BOB, legPitch, legRoll, twist, pelvis, s.shield(partialTicks), release, s.bowPull);
-		s.riderPitch = seatedPitch;
-		s.riderRoll = riderBank;
-		s.riderLegs = legPitch;
-		s.riderPelvis = pelvis;
-		s.riderHands = -lift * HAND_BOB;
+		if (front) {
+			s.riderPitch = seatedPitch;
+			s.riderRoll = riderBank;
+			s.riderLegs = legPitch;
+			s.riderPelvis = pelvis;
+			s.riderHands = -lift * HAND_BOB;
+		}
 		//? if <1.21.11
 		/*pose.horsingaround$setHeld(RiderPose.heldBy(entity, HumanoidArm.RIGHT), RiderPose.heldBy(entity, HumanoidArm.LEFT), RiderPose.usingTicks(entity, partialTicks));*/
 	}
@@ -383,6 +359,45 @@ public final class RidePoser {
 		riderRear = !saddle.synthetic && horse instanceof AbstractHorse rearing ? rearing.getStandAnim(partialTicks) : 0.0F;
 		riderPitch = -Math.max(pitch, 0.0F) * RIDER_UPHILL_LEAN - jumpFold
 			+ (saddle.pitch * Mth.lerp(riderRear, RIDER_SADDLE_PITCH_FOLLOW, RIDER_REAR_FOLLOW) - forwardLean + s.inertia(partialTicks) + s.leafPush(partialTicks)) * Mth.DEG_TO_RAD;
+	}
+
+	/**
+	 * Room between the horse's head and the rider in front (a jump, a steep climb): too close, the horse stretches its neck
+	 * forward, as a jumping horse does, and if that isn't enough the rider folds less over the neck. After {@link #drawSeat}.
+	 */
+	private static void findRoom(final LivingEntity horse, final RideState s, final float partialTicks, final float hx, final float hy, final float hz) {
+		ROOM_HORSE.set(hx + shiftX, hy + bodyLift, hz + shiftZ);
+		ROOM_SEAT.set(seatX, seatY + RIDER_SEAT_HEIGHT, seatZ);
+		final float neck = neckCounter(pitch);
+		final float step = 1.0F / ROOM_STEPS;
+		// (Each to just where there is room, between the last step without and the first with: stepped, they moved in jerks.)
+		float reach = NECK_REACH_MAX * Mth.DEG_TO_RAD;
+		float tight = 0.0F;
+		for (int k = 0; k <= ROOM_STEPS; k++) {
+			final float room = room(neck + reach * k * step, riderPitch);
+			if (room >= 0.0F) {
+				reach *= k == 0 ? 0.0F : (k - 1 + tight / (tight - room)) * step;
+				break;
+			}
+			tight = room;
+		}
+		final float dt = roomStep(s, horse.tickCount + partialTicks);
+		s.neckReachRate = ease(s.neckReachRate, s.neckReach, reach, dt);
+		s.neckReach = Math.max(s.neckReach + s.neckReachRate * dt, 0.0F);
+		// (Against the neck where it is reaching to, not where it has got to: while it was on its way the rider sat back
+		// for it as well, a jerk back and a slow fold forward again.)
+		float sitBack = SIT_BACK_MAX * Mth.DEG_TO_RAD;
+		tight = 0.0F;
+		for (int k = 0; k <= ROOM_STEPS; k++) {
+			final float room = room(neck + reach, riderPitch + sitBack * k * step);
+			if (room >= 0.0F) {
+				sitBack *= k == 0 ? 0.0F : (k - 1 + tight / (tight - room)) * step;
+				break;
+			}
+			tight = room;
+		}
+		s.sitBackRate = ease(s.sitBackRate, s.sitBack, sitBack, dt);
+		s.sitBack = Math.max(s.sitBack + s.sitBackRate * dt, 0.0F);
 	}
 
 	/** Seconds of game time since the room was last eased (none twice in a frame), and stamps it. */
