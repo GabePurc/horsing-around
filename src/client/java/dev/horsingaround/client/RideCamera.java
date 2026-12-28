@@ -85,12 +85,15 @@ public final class RideCamera {
 				eyeY = eyeYO = eyeYEase = player.getEyeY() + seatRise(player, s, 1.0F);
 				lastPitch = player.getXRot();
 				pitchIdleTicks = 0;
-			} else {
-				if (switchedPerspective && CameraMods.isThirdPersonBack(minecraft)) {
-					CameraMods.setCameraType(minecraft, CameraType.FIRST_PERSON);
-				}
-				switchedPerspective = false;
 			}
+		}
+		if (switchedPerspective && s == null && player != null) {
+			// (Not until there is a player: leaving the world from the saddle, Leawind's 2.x crashes on a view that changes with
+			// none. The next world gives the view back.)
+			if (CameraMods.isThirdPersonBack(minecraft)) {
+				CameraMods.setCameraType(minecraft, CameraType.FIRST_PERSON);
+			}
+			switchedPerspective = false;
 		}
 		ride = s;
 		// (Paused, the world stands still, and so does the view: no easing the pitch while the game menu is open.)
@@ -138,7 +141,9 @@ public final class RideCamera {
 
 	/** This mod places the third-person (back) view: it is on, and no other camera mod has taken it over. */
 	private static boolean ownThirdPerson(final Minecraft minecraft) {
-		return minecraft.options.getCameraType() == CameraType.THIRD_PERSON_BACK && !CameraMods.otherCameraActive();
+		// (Leawind's 2.x shows first person for a moment, in a tight space, by having this type say it is first person.)
+		final CameraType type = minecraft.options.getCameraType();
+		return type == CameraType.THIRD_PERSON_BACK && !type.isFirstPerson() && !CameraMods.otherCameraActive();
 	}
 
 	/** A third-person view whose pitch is the player's aim: over the shoulder, or placed by another camera mod. */
