@@ -105,7 +105,7 @@ The `icys` pack rides an American Paint (`TestHorse`) through the horse tests, w
 this mod's riding; while working on carts, `-PcompatSections=` runs only some of it (names in `runTest`).
 
 The `realcamera` pack rides first person over steps in each of Real Camera's modes (`RealCameraTest`). Leawind's Third Person
-stops at 26.2: `-Pleawind -Ptests=thirdperson` (Fabric 1.20.1, 1.21.1, 26.2).
+stops at 26.2: `-Pleawind -Ptests=thirdperson` (Fabric 1.20.1, 1.21.1, 26.2; NeoForge 1.21.1 has its 2.x).
 The `spatialgui` pack opens screens from the saddle (`SpatialGuiTest`, on the real clock Spatial GUI eases by); before 26.3,
 `-PspatialGui -Ptests=spatialgui`.
 

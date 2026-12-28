@@ -5,6 +5,7 @@ import dev.horsingaround.ride.CartTrail;
 import dev.horsingaround.ride.IcyCompat;
 import dev.horsingaround.ride.RideState;
 import dev.horsingaround.ride.RideStateHolder;
+import dev.horsingaround.ride.RideTuning;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
@@ -54,10 +55,23 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 	/** (Apart from the axle: the box is made while the entity is being built, before the axle is.) */
 	@Unique
 	private float horsingaround$boxBehind;
+	/** How far from the bench towards the horse the driver has moved, out of the rock behind it (0..1), and last tick. */
+	@Unique
+	private float horsingaround$pull;
+	@Unique
+	private float horsingaround$pullO;
+	/** How far above the horse's own height the driver was put, by the horse's tick, and the tick before. */
+	@Unique
+	private float horsingaround$seatRise;
+	@Unique
+	private float horsingaround$seatRiseO;
+	@Unique
+	private int horsingaround$seatTick;
 
 	@Inject(method = "settle", at = @At("TAIL"), remap = false)
 	private void horsingaround$trail(final AbstractHorse horse, final Vec3 hitch, final CallbackInfo ci) {
-		if (RideStateHolder.managedRide(horse) == null) {
+		final RideState ride = RideStateHolder.managedRide(horse);
+		if (ride == null) {
 			horsingaround$standAlone();
 			return;
 		}
@@ -70,10 +84,19 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 		// (Water holds the wheels up as ground does, CartTrail: Icy's own lift onto the water, which went by whether the horse
 		// swam, would come on top. Going by the horse, the cart dropped to the bottom the moment the horse found its feet.)
 		this.lift = 0.0F;
+		this.horsingaround$axle.carryOver(ride, horse.tickCount);
 		this.tilt = CartTrail.lean(
 			this.horsingaround$axle, horse.level(), hitch.y + horsingaround$stepEase(horse, 1.0F), this.slackYaw, length, IcyCompat.cartFrontAxle(cart), this.tiltO,
 			horse.getControllingPassenger() != null
 		);
+		this.horsingaround$pullO = this.horsingaround$pull;
+		final Entity driver = horse.getControllingPassenger();
+		if (driver != null) {
+			final float wanted = CartTrail.seatPull(this.horsingaround$axle, horse, driver, this.slackYaw);
+			this.horsingaround$pull += Mth.clamp(wanted - this.horsingaround$pull, -RideTuning.CART_SEAT_BACK, RideTuning.CART_SEAT_PULL);
+		} else {
+			this.horsingaround$pull = 0.0F;
+		}
 	}
 
 	/**
@@ -92,6 +115,8 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 	@Unique
 	private void horsingaround$standAlone() {
 		this.horsingaround$axle.lift();
+		this.horsingaround$pull = 0.0F;
+		this.horsingaround$pullO = 0.0F;
 		if (this.horsingaround$boxBehind != 0.0F) {
 			this.horsingaround$boxBehind = 0.0F;
 			final Entity cart = (Entity) (Object) this;
@@ -115,10 +140,40 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 	@ModifyReturnValue(method = "name=/^benchSeatOffset$/ desc=/IFFF/", at = @At("RETURN"), remap = false)
 	private static Vec3 horsingaround$benchBehind(final Vec3 seat, final AbstractHorse horse, final int index, final float yaw, final float tilt, final float lift) {
 		final CartTrail.Lean cart = IcyCompat.cartLean(horse);
-		// (Being drawn, as far behind as the cart is drawn: a tick's distance apart, the rider shook against it.)
-		final double behind = cart == null ? 0.0 : Float.isNaN(CartTrail.drawing) || !horse.level().isClientSide() ? cart.horsingaround$behind() : cart.horsingaround$behind(CartTrail.drawing);
+		return cart == null ? seat : cart.horsingaround$seat(seat, yaw);
+	}
+
+	/**
+	 * Icy's mod has the driver behind the horse at the horse's height: in a cave that was inside the rock, though drawn up on
+	 * the cart (user, 2026-12-27). So the driver is where the cart is drawn, and where that is rock too, up on the horse.
+	 */
+	@Override
+	public Vec3 horsingaround$seat(final Vec3 seat, final float yaw) {
+		final AbstractHorse horse = horsingaround$rolling() ? boundHorse() : null;
+		if (horse == null) {
+			return seat;
+		}
 		final float rad = yaw * Mth.DEG_TO_RAD;
-		return behind == 0.0 ? seat : seat.add(Mth.sin(rad) * behind, 0.0, -Mth.cos(rad) * behind);
+		if (!Float.isNaN(CartTrail.drawing) && horse.level().isClientSide()) {
+			// (Being drawn, as far behind as the cart is drawn: a tick's distance apart, the rider shook against it. Its rise is in already, renderLift.)
+			final double behind = this.horsingaround$axle.behind(CartTrail.drawing);
+			final double keep = 1.0 - Mth.lerp(CartTrail.drawing, this.horsingaround$pullO, this.horsingaround$pull);
+			return new Vec3((seat.x + Mth.sin(rad) * behind) * keep, seat.y - horsingaround$rise(CartTrail.drawing) * (1.0 - keep), (seat.z - Mth.cos(rad) * behind) * keep);
+		}
+		final double behind = this.horsingaround$axle.behind();
+		final double keep = 1.0 - this.horsingaround$pull;
+		if (horse.tickCount != this.horsingaround$seatTick) {
+			this.horsingaround$seatTick = horse.tickCount;
+			this.horsingaround$seatRiseO = this.horsingaround$seatRise;
+		}
+		this.horsingaround$seatRise = (float) (horsingaround$rise(1.0F) * keep);
+		return new Vec3((seat.x + Mth.sin(rad) * behind) * keep, seat.y + this.horsingaround$seatRise, (seat.z - Mth.cos(rad) * behind) * keep);
+	}
+
+	@Override
+	public float horsingaround$seatRise(final float partialTick) {
+		return horsingaround$rise(partialTick) * (1.0F - Mth.lerp(partialTick, this.horsingaround$pullO, this.horsingaround$pull))
+			- Mth.lerp(partialTick, this.horsingaround$seatRiseO, this.horsingaround$seatRise);
 	}
 
 	/** ...and where it can be clicked and bumped into. */

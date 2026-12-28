@@ -61,6 +61,8 @@ public class ClientGameTestMixinConfigPlugin implements IMixinConfigPlugin {
 		mixins.add("input.VulkanGpuSurfaceMixin");
 		//? if >=1.21.6
 		mixins.add("input.GlCommandEncoderMixin");
+		//? if =1.21.8
+		/*mixins.add("world.CompileTaskDynamicQueueMixin");*/
 		//? if >=26.1
 		mixins.add("world.GameRulesAccessor");
 		//? if >=1.21
