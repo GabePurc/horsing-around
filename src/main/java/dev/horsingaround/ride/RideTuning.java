@@ -210,6 +210,10 @@ public final class RideTuning {
 	static final float ENDURANCE_DRAIN_BONDED = 0.6F;
 	static final float ENDURANCE_REGEN = 1.3F;
 	static final float ENDURANCE_REGEN_BONDED = 1.5F;
+	/** Shire and Belgian, Icy's Brick Break: the pace it takes to smash a wall (blocks a tick, Icy's), and the rest after one,
+	 * from when its badge fades. */
+	static final float SMASH_SPEED = 0.3F;
+	static final int SMASH_REST = 560;
 
 	// ---- Stamina ----
 
@@ -261,7 +265,7 @@ public final class RideTuning {
 
 	/**
 	 * While ridden, the horse's collision box is this share of vanilla's (1.4 -> 0.9 blocks wide, about its body's real
-	 * width), so it threads 1-block gaps between trees. Unridden horses keep vanilla's box.
+	 * width), so it threads 1-block gaps between trees. Unridden horses, and those pulling a cart, keep vanilla's box.
 	 */
 	public static final float RIDDEN_WIDTH_SCALE = 0.9F / 1.3964844F;
 
@@ -1013,6 +1017,18 @@ public final class RideTuning {
 	static final float CART_SWING_SLOW = 60.0F;
 	static final float CART_SWING_MAX = 28.0F;
 	/**
+	 * Asked on but not getting CART_STUCK_REACH blocks anywhere for CART_STUCK_TICKS (in a hole, or up against a wall), the horse
+	 * turns where it stands past what the shafts allow, at most CART_STUCK_TURN degrees a tick, and drags the cart round with it
+	 * (user, 2026-12-27), till it gets CART_FREE_REACH away.
+	 */
+	static final double CART_STUCK_REACH = 0.3;
+	static final double CART_FREE_REACH = 0.8;
+	static final int CART_STUCK_TICKS = 10;
+	static final float CART_STUCK_TURN = 5.0F;
+	/** How fast a driver whose bench is in the rock moves up towards the horse, and back (shares of the way a tick). */
+	public static final float CART_SEAT_PULL = 0.5F;
+	public static final float CART_SEAT_BACK = 0.1F;
+	/**
 	 * Pulling one of those carts, the horse gets going this much slower (its acceleration scale), and slows this much
 	 * more gently letting go or reined back, the cart rolling on behind it (braking for danger stays as hard).
 	 */
@@ -1028,6 +1044,24 @@ public final class RideTuning {
 	static final float CART_BACK_TURN = 2.0F;
 	/** Backing up stops for anything too tall to roll over this far behind the rear axle (blocks), about where the bed ends. */
 	static final double CART_BACK_CLEAR = 1.1;
+	/**
+	 * Backing up, a horse with a cart climbs steps this high, hindquarters first (user, 2026-12-27: to get out of a hole the way
+	 * it came in, without turning the cart round). Forwards, and without a cart, LEDGE_HEIGHT stands.
+	 */
+	static final float CART_BACK_STEP = 3.0F;
+	/**
+	 * With a cart and going at least this fast (over a trot), the horse jumps a hole in its way by itself (user, 2026-12-27;
+	 * slower, going round it is up to the rider): one deeper than HOLE_DEPTH and at least HOLE_WIDTH wide, with ground about as
+	 * high within GAP_REACH. It jumps no higher than it takes to carry over at its pace, HOLE_HOP to HOLE_HOP_MOST.
+	 */
+	static final float CART_JUMP_PACE = 0.65F;
+	static final double HOLE_DEPTH = 1.5;
+	static final float HOLE_WIDTH = 1.5F;
+	static final float HOLE_HOP = 1.0F;
+	static final float HOLE_HOP_MOST = 1.4F;
+	static final float HOLE_JUMP_POWER = 0.2F;
+	/** The cart is carried over the hole after the horse, this many ticks at most. */
+	static final int HOLE_SPAN_TICKS = 60;
 	/**
 	 * A cart's wheels roll up and down steps instead of jumping a block: each eases this share of the way to the ground
 	 * under it each tick, at most CART_AXLE_RISE blocks up or CART_AXLE_DROP down, and takes nothing over CART_WHEEL_STEP above

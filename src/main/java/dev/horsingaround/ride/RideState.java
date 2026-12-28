@@ -12,7 +12,9 @@ public final class RideState {
 	int sinceForwardTap = Integer.MAX_VALUE;
 	/** Ridden by a player, so its collision box is narrowed (see the living-entity mixin); kept in step on every side. */
 	public boolean narrow;
-	/** Left by its rider where only the narrowed box fits (between two trunks): it keeps that box until it is out. */
+	/** Ridden and pulling one of Icy's carts: its box keeps its full width all the same. */
+	public boolean pullsWide;
+	/** Left by its rider, or hitched to a cart, where only the narrowed box fits (between two trunks): it keeps that box until it is out. */
 	public boolean keptNarrow;
 	/** Current speed as a multiple of the movement-speed attribute; negative when backing up. */
 	public float speed;
@@ -38,12 +40,28 @@ public final class RideState {
 	 * and the bank's top, and the heading it climbs along.
 	 */
 	public int bankTicks;
+	/** The heave is backwards up a step with a cart, on dry land. */
+	public boolean bankBack;
 	float bankDuration;
 	double bankFrom;
 	double bankTop;
 	float bankYaw;
 	/** Ticks until a swimming horse looks properly at the bank in front of it again. */
 	int bankLook;
+	/**
+	 * The last hole jumped with a cart, which carries over it behind the horse: its near edge, the heading, how wide, and how
+	 * high the ground is either side; until when (the horse's ticks) it does.
+	 */
+	double spanX;
+	double spanZ;
+	float spanAlongX;
+	float spanAlongZ;
+	float spanLength;
+	double spanFrom;
+	double spanTo;
+	int spanUntil;
+	/** Holes jumped by itself, pulling a cart (for tests). */
+	public int holesJumped;
 	/** Banks climbed out onto (for tests). */
 	public int bankClimbs;
 	/**
@@ -89,6 +107,8 @@ public final class RideState {
 	final double[] trampleZ = new double[Trample.WINDOW];
 	int trampleTick;
 	int trampleSamples;
+	/** Ground speed on the server over the last few ticks, blocks a tick (0 until measured, or with no player riding). */
+	public float serverPace;
 	/** Huffs played (for tests). */
 	public int huffs;
 	/** Client tick when the exhausted head shake started; Integer.MIN_VALUE when none. */
@@ -229,6 +249,12 @@ public final class RideState {
 	public float legLength = RideTuning.LEG_LENGTH;
 	/** The heading of the cart the horse is pulling (one of Icy's Better Horses'), degrees; NaN when it pulls none. */
 	public float cartYaw = Float.NaN;
+	/** The longest fall the horse takes with it, for the way out from where it lands (WayOut); any without a cart. */
+	double cartFall = Double.MAX_VALUE;
+	/** Where the horse pulling it was when it last got anywhere, and the ticks it has been asked on since (see RideController). */
+	double cartStuckX;
+	double cartStuckZ;
+	int cartStuckTicks;
 	/**
 	 * A breed's trait on this ride (BreedTraits), and its scales this tick: how fast it gathers speed, how much faster its
 	 * gallop is, how fast galloping tires it and how fast it gets its wind back. Neutral for every other horse.
@@ -244,6 +270,10 @@ public final class RideState {
 	int burstCooldown;
 	int topEndTicks;
 	float topEnd;
+	/** Brick Break: ticks until it can smash a wall again, whether it could now, and whether the rider is at one it will. */
+	int smashRest;
+	boolean smashes;
+	boolean smashOnLine;
 
 	// Visual body pose, computed on every client for every horse.
 	float lean;
@@ -607,11 +637,18 @@ public final class RideState {
 		this.leapt = false;
 		this.ledgeOnLine = false;
 		this.hurdleOnLine = false;
+		this.smashOnLine = false;
 		this.jumpLift = 0.0F;
 		this.hurdleForward = 0.0F;
 		this.bankTicks = 0;
+		this.bankBack = false;
 		this.cut = 0.0F;
 		this.cutSquat = 0.0F;
 		this.scuffReady = true;
+	}
+
+	/** Whether its collision box is the narrowed one. */
+	public boolean boxNarrowed() {
+		return this.narrow && !this.pullsWide || this.keptNarrow;
 	}
 }

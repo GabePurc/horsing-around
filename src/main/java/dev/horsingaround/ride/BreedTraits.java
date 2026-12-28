@@ -12,13 +12,16 @@ import net.minecraft.world.entity.animal.equine.AbstractHorse;
  * mid-ride for them, which this mod's riding can't take (it sets its gaits from that speed; see mixin/icy), so they are
  * done here instead on the ride's own acceleration, gallop and stamina: the Quarter Horse's burst from a standstill, the
  * Thoroughbred's top end, the Arabian's endurance. They grow with Icy's bond tiers and follow Icy's switch for each.
- * Every other horse rides with all of them neutral. Simulated with the rest of the ride, on the rider's client.
+ * Every other horse rides with all of them neutral. The Shire's and the Belgian's Brick Break is Icy's own; here the horse
+ * only learns when to gallop into a wall rather than brake for it. Simulated with the rest of the ride, on the rider's client.
  */
 public final class BreedTraits {
 	static final int NONE = 0;
 	static final int QUARTER = 1;
 	static final int THOROUGHBRED = 2;
 	static final int ARABIAN = 3;
+	static final int SHIRE = 4;
+	static final int BELGIAN = 5;
 	/** Not worked out yet for this ride state. */
 	static final int UNKNOWN = -1;
 	/** Ride speed (a share of the horse's own) above which it counts as moving off. */
@@ -44,6 +47,7 @@ public final class BreedTraits {
 				s.drainScale = on ? (tier >= 1 ? ENDURANCE_DRAIN_BONDED : ENDURANCE_DRAIN) : 1.0F;
 				s.regenScale = on ? (tier >= 1 ? ENDURANCE_REGEN_BONDED : ENDURANCE_REGEN) : 1.0F;
 			}
+			case SHIRE, BELGIAN -> smash(horse, s, tier);
 			default -> {
 			}
 		}
@@ -61,6 +65,8 @@ public final class BreedTraits {
 			case "quarter_horse" -> QUARTER;
 			case "thoroughbred_horse" -> THOROUGHBRED;
 			case "arabian_horse" -> ARABIAN;
+			case "shire_horse" -> SHIRE;
+			case "belgian_horse" -> BELGIAN;
 			default -> NONE;
 		};
 	}
@@ -83,6 +89,16 @@ public final class BreedTraits {
 			s.standTicks = 0;
 		}
 		s.accelScale = s.burstTicks > 0 ? (tier >= 1 ? BURST_ACCEL_BONDED : BURST_ACCEL) : 1.0F;
+	}
+
+	/** Whether the horse could smash a wall now: Icy's Brick Break switched on, fully bonded, rested since the last one. */
+	private static void smash(final AbstractHorse horse, final RideState s, final int tier) {
+		if (IcyCompat.pulse(horse) == (s.trait == SHIRE ? 1 : 0)) {
+			s.smashRest = SMASH_REST;
+		} else if (s.smashRest > 0) {
+			s.smashRest--;
+		}
+		s.smashes = tier >= 2 && s.smashRest == 0;
 	}
 
 	private static void topEnd(final RideState s, final boolean on, final int tier) {

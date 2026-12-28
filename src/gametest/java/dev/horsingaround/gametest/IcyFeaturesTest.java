@@ -150,6 +150,30 @@ public final class IcyFeaturesTest implements ClientGameTest {
 				cartJump(ctx, input, world, "american_paint_horse");
 				cartJump(ctx, input, world, "belgian_horse");
 			}
+			if (all || only.contains("holes")) {
+				cartHoles(ctx, input, world, "american_paint_horse");
+				cartHoles(ctx, input, world, "belgian_horse");
+			}
+			if (all || only.contains("leap")) {
+				for (final String breed : List.of("american_paint_horse", "belgian_horse")) {
+					cartJumpsHole(ctx, input, world, breed, 2, 3, 3, true);
+					cartJumpsHole(ctx, input, world, breed, 3, 10, 2, true);
+					cartJumpsHole(ctx, input, world, breed, 4, 10, 3, true);
+					cartJumpsHole(ctx, input, world, breed, 3, 10, 1, true);
+					cartJumpsHole(ctx, input, world, breed, 7, 10, 3, true);
+					cartJumpsHole(ctx, input, world, breed, 3, 3, 3, false);
+				}
+			}
+			if (all || only.contains("caves")) {
+				for (final String breed : new String[] {"american_paint_horse", "belgian_horse"}) {
+					cartCave(ctx, input, world, breed);
+					cartBackUp(ctx, input, world, breed, 3, true);
+					cartBackUp(ctx, input, world, breed, 4, true);
+					cartBackUp(ctx, input, world, breed, 3, false);
+					cartInRock(ctx, input, world, breed);
+					cartFromBelow(ctx, input, world, breed);
+				}
+			}
 			if (all || only.contains("lean")) {
 				cartLean(ctx, world);
 			}
@@ -168,6 +192,15 @@ public final class IcyFeaturesTest implements ClientGameTest {
 				medkit(ctx, input, world);
 				chargeToggle(ctx, input, world);
 				comforts(ctx, input, world);
+			}
+			if (all || only.contains("bash")) {
+				bash(ctx, input, world);
+			}
+			if (all || only.contains("brick")) {
+				brick(ctx, input, world);
+			}
+			if (all || only.contains("snags")) {
+				snags(ctx, input, world);
 			}
 			if (all || only.contains("riders")) {
 				cartRiders(ctx, input, world);
@@ -1169,6 +1202,416 @@ public final class IcyFeaturesTest implements ClientGameTest {
 		dismount(ctx, input);
 	}
 
+	/**
+	 * Holes (user, 2026-12-27): pulling a cart, a horse keeps its full width, so it walks over a hole a block wide. In a pit
+	 * whose way out is behind it, it turns round where it stands, bringing the cart round, and jumps out. In the open the
+	 * wheels still never slide.
+	 */
+	private void cartHoles(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String breed) {
+		section("Icy's cart and holes, behind a " + breed);
+		final TestServerContext server = world.getServer();
+		int x = nextLane();
+		final int top = GROUND + 3;
+		server.runCommand(String.format(Locale.ROOT, "fill %d %d -44 %d %d 12 minecraft:stone", x - 5, GROUND, x + 5, top - 1));
+		for (int z = -8; z >= -20; z -= 4) {
+			server.runCommand(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x, GROUND, z, x, top - 1, z));
+		}
+		// (And a trench along its way.)
+		server.runCommand(String.format(Locale.ROOT, "fill %d %d -34 %d %d -27 minecraft:air", x, GROUND, x, top - 1));
+		int id = summon(ctx, world, breed, UPGRADED + ",NoAI:1b", x, top);
+		onHorse(world, id, horse -> gear(horse, "STABILIZER", item("horse_cart_gear")));
+		ctx.waitTicks(10);
+		board(ctx, world, x, top);
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		double lowest = 0.0;
+		for (int i = 0; i < 400 && lowest < 1.5 && ctx.computeOnClient(mc -> mc.player.getVehicle().getZ()) > -38.0; i++) {
+			if (i == 150) {
+				input.pressKey(o -> o.keySprint);
+			}
+			ctx.waitTick();
+			lowest = Math.max(lowest, top - ctx.computeOnClient(mc -> mc.player.getVehicle().getY()));
+		}
+		check("it walks and trots over holes and a trench a block wide (blocks it dropped, most)", lowest, 0.0, 0.1);
+		check("...to the far side (blocks along)", -ctx.computeOnClient(mc -> mc.player.getVehicle().getZ()), 37.5, 60.0);
+		stop(ctx, input);
+		dismount(ctx, input);
+
+		for (final int size : new int[] {2, 3}) {
+			cartPit(ctx, input, world, breed, size, false);
+			cartPit(ctx, input, world, breed, size, true);
+		}
+
+		// Standing in the open, the view behind it.
+		x = nextLane();
+		id = summon(ctx, world, breed, UPGRADED + ",NoAI:1b", x, GROUND);
+		onHorse(world, id, horse -> gear(horse, "STABILIZER", item("horse_cart_gear")));
+		ctx.waitTicks(10);
+		board(ctx, world, x);
+		input.lookAt(0.0F, 10.0F);
+		double[] was = rig(ctx);
+		double slip = 0.0;
+		input.holdKey(o -> o.keyUp);
+		for (int i = 0; i < 120; i++) {
+			ctx.waitTick();
+			final double[] now = rig(ctx);
+			slip = Math.max(slip, sideSlip(was, now));
+			was = now;
+		}
+		check("in the open it comes round to a view behind it (degrees off it)", Math.abs(Mth.wrapDegrees((float) was[2])), 0.0, 10.0);
+		check("...its wheels not sliding sideways (blocks a tick, most)", slip, 0.0, 0.03);
+		stop(ctx, input);
+		dismount(ctx, input);
+
+		if (breed.equals("belgian_horse")) {
+			return; // (Too big for the gap below either way.)
+		}
+		// Hitched up where only the narrowed box fits.
+		x = nextLane();
+		for (final int side : new int[] {x - 1, x + 1}) {
+			server.runCommand(String.format(Locale.ROOT, "fill %d %d -12 %d %d -4 minecraft:stone", side, GROUND, side, GROUND + 2));
+		}
+		id = summon(ctx, world, breed, UPGRADED + ",NoAI:1b", x, GROUND);
+		final int gap = id;
+		final double full = server.computeOnServer(s -> (double) horse(s, gap).getBbWidth());
+		board(ctx, world, x);
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		ctx.waitFor(mc -> mc.player.getVehicle().getZ() < -7.0);
+		stop(ctx, input);
+		onHorse(world, id, horse -> gear(horse, "STABILIZER", item("horse_cart_gear")));
+		ctx.waitTicks(20);
+		check("hitched up between two walls, it keeps the box that fits (blocks wide)", width(ctx), 0.5, 1.0);
+		input.holdKey(o -> o.keyUp);
+		ctx.waitTicks(120);
+		check("...rides on out (blocks along)", -ctx.computeOnClient(mc -> mc.player.getVehicle().getZ()), 14.0, 80.0);
+		check("...and has its full width there (blocks short of it)", full - width(ctx), -0.01, 0.01);
+		stop(ctx, input);
+		dismount(ctx, input);
+	}
+
+	/**
+	 * Down a cave like the one a wagon got stuck in (user, 2026-12-27): steps it can climb, then a drop it can't. It won't go
+	 * down that, and gets back out from above it.
+	 */
+	private void cartCave(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String breed) {
+		section("Icy's cart down a cave, behind a " + breed);
+		final int x = nextLane();
+		final int top = GROUND + 13;
+		// The floor down from the mouth, a block on at a time: steps of one and two, then four.
+		final int[] steps = {1, 1, 2, 2, 4, 4, 4, 4, 5, 5, 6, 6, 6, 10, 10, 10, 10, 10};
+		world.getServer().runOnServer(server -> {
+			final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+			for (int bx = x - 7; bx <= x + 7; bx++) {
+				for (int bz = -34; bz <= 12; bz++) {
+					final int along = -8 - bz;
+					final boolean cave = along >= 0 && along < steps.length && Math.abs(bx - x) <= 2;
+					for (int by = GROUND; by < top + 3; by++) {
+						// (Roofed over past its mouth: no way out into the open.)
+						final boolean air = cave ? by >= top - steps[along] && (along < 5 || by < top - steps[Math.max(along - 3, 0)] + 5) : by >= top;
+						server.overworld().setBlockAndUpdate(pos.set(bx, by, bz), (air ? Blocks.AIR : Blocks.STONE).defaultBlockState());
+					}
+				}
+			}
+		});
+		final int id = summon(ctx, world, breed, UPGRADED + ",NoAI:1b", x, top);
+		onHorse(world, id, horse -> gear(horse, "STABILIZER", item("horse_cart_gear")));
+		ctx.waitTicks(10);
+		board(ctx, world, x, top);
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		double deepest = 0.0;
+		int inWall = 0;
+		for (int i = 0; i < 200; i++) {
+			ctx.waitTick();
+			deepest = Math.max(deepest, top - ctx.computeOnClient(mc -> mc.player.getVehicle().getY()));
+			inWall += ctx.computeOnClient(mc -> mc.player.isInWall()) ? 1 : 0;
+		}
+		screenshot(ctx, "icy_cave_" + breed);
+		check("it goes down as far as it can climb back, not down the drop after (blocks down)", deepest, 3.9, 6.1);
+		input.lookAt(0.0F, 10.0F);
+		int ticks = 0;
+		while (ticks < 400 && ctx.computeOnClient(mc -> mc.player.getVehicle().getY() < top - 0.1 || mc.player.getVehicle().getZ() < -6.0)) {
+			ctx.waitTick();
+			ticks++;
+			inWall += ctx.computeOnClient(mc -> mc.player.isInWall()) ? 1 : 0;
+		}
+		check("the rider looking back out, it gets out (ticks)", ticks, 10, 300);
+		check("...the driver's eyes never in the rock for long (ticks)", inWall, 0, 10);
+		stop(ctx, input);
+		dismount(ctx, input);
+	}
+
+	/**
+	 * Down steps of three and backed straight out again, holding S (user, 2026-12-27), smoothly and without turning round; a
+	 * step of four behind it, or the same step without a cart, it doesn't climb.
+	 */
+	private void cartBackUp(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String breed, final int step, final boolean cart) {
+		section("Backing " + (cart ? "Icy's cart" : "without a cart") + " up steps of " + step + ", a " + breed);
+		final int x = nextLane();
+		final int top = GROUND + 10;
+		final TestServerContext server = world.getServer();
+		// Steps down away from the start, each three blocks on; the last floor runs on.
+		final boolean out = cart && step <= 3;
+		final int steps = out ? 3 : 1;
+		server.runCommand(String.format(Locale.ROOT, "fill %d %d -8 %d %d 12 minecraft:stone", x - 4, GROUND, x + 4, top - 1));
+		for (int i = 0; i < steps; i++) {
+			server.runCommand(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone", x - 4, GROUND, i == steps - 1 ? -30 : -11 - 3 * i, x + 4, top - 1 - step * (i + 1), -9 - 3 * i));
+		}
+		final int bottom = top - step * steps;
+		final int id = summon(ctx, world, breed, UPGRADED + ",NoAI:1b", x, top);
+		if (cart) {
+			onHorse(world, id, horse -> gear(horse, "STABILIZER", item("horse_cart_gear")));
+		}
+		ctx.waitTicks(10);
+		board(ctx, world, x, top);
+		input.lookAt(180.0F, 10.0F);
+		if (out) {
+			input.holdKey(o -> o.keyUp);
+			int down = 0;
+			while (down++ < 200 && ctx.computeOnClient(mc -> mc.player.getVehicle().getZ() > -17.0)) {
+				ctx.waitTick();
+			}
+			input.releaseKey(o -> o.keyUp);
+			check("it rides down steps it can back up again (blocks)", top - ctx.computeOnClient(mc -> mc.player.getVehicle().getY()), 8.9, 9.1);
+		} else {
+			server.runCommand(String.format(Locale.ROOT, "tp @e[tag=icy_%d,limit=1] %.1f %d -9.5 180 0", x, x + 0.5, bottom));
+		}
+		ctx.waitTicks(20);
+		input.holdKey(o -> o.keyDown);
+		int ticks = 0;
+		double highest = -99.0;
+		double jolt = 0.0;
+		double y = ctx.computeOnClient(mc -> mc.player.getVehicle().getY());
+		int inWall = 0;
+		final int most = out ? 400 : 120;
+		while (ticks < most && ctx.computeOnClient(mc -> mc.player.getVehicle().getY() < top - 0.1 || mc.player.getVehicle().getZ() < -6.5)) {
+			ctx.waitTick();
+			ticks++;
+			final double now = ctx.computeOnClient(mc -> mc.player.getVehicle().getY());
+			jolt = Math.max(jolt, now - y);
+			y = now;
+			highest = Math.max(highest, now - bottom);
+			inWall += ctx.computeOnClient(mc -> mc.player.isInWall()) ? 1 : 0;
+			if (ticks == 30) {
+				sideScreenshot(ctx, "icy_backup_" + step + "_" + breed);
+			}
+		}
+		if (!out) {
+			check("it doesn't climb it (blocks up)", highest, -0.1, 0.5);
+		} else {
+			check("backing, it gets out up all three (ticks)", ticks, 30, 300);
+			check("...without turning round (degrees)", Math.abs(Mth.wrapDegrees(ctx.computeOnClient(mc -> mc.player.getVehicle().getYRot()) - 180.0F)), 0.0, 20.0);
+			check("...rising smoothly (most blocks in a tick)", jolt, 0.0, 0.35);
+			check("...the driver's eyes never in the rock for long (ticks)", inWall, 0, 10);
+		}
+		input.releaseKey(o -> o.keyDown);
+		stop(ctx, input);
+		dismount(ctx, input);
+	}
+
+	/**
+	 * A hole across the way (user, 2026-12-27): fast with a cart, the horse jumps it by itself if it can; slower, or without a
+	 * cart, that is up to the rider. {@code spurs}: 1 a trot, 2 a canter, 3 a gallop.
+	 */
+	private void cartJumpsHole(
+		final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String breed, final int width, final int depth, final int spurs, final boolean cart
+	) {
+		section("A hole " + width + " wide and " + depth + " deep, " + (spurs == 1 ? "at a trot" : spurs == 2 ? "at a canter" : "at a gallop") + (cart ? " with Icy's cart" : " without a cart") + ", a " + breed);
+		final int x = nextLane();
+		final int top = GROUND + 11;
+		final TestServerContext server = world.getServer();
+		server.runCommand(String.format(Locale.ROOT, "fill %d %d -78 %d %d 12 minecraft:stone", x - 4, GROUND, x + 4, top - 1));
+		server.runCommand(String.format(Locale.ROOT, "fill %d %d %d %d %d -45 minecraft:air", x - 3, top - depth, -44 - width, x + 3, top - 1));
+		final int id = summon(ctx, world, breed, UPGRADED + ",NoAI:1b", x, top);
+		if (cart) {
+			onHorse(world, id, horse -> gear(horse, "STABILIZER", item("horse_cart_gear")));
+		}
+		ctx.waitTicks(10);
+		board(ctx, world, x, top);
+		input.lookAt(180.0F, 10.0F);
+		final int before = ride(ctx, s -> s.holesJumped);
+		input.holdKey(o -> o.keyUp);
+		spurs(ctx, input, spurs);
+		double lowest = 99.0;
+		double highest = -99.0;
+		double sunk = 99.0;
+		double fast = 0.0;
+		double slow = 99.0;
+		double lastZ = 0.0;
+		int over = 0;
+		for (int i = 0; i < 400; i++) {
+			ctx.waitTick();
+			final double[] at = ctx.computeOnClient(mc -> {
+				final Entity horse = mc.player.getVehicle();
+				final Object pulled = horse == null ? null : call(horse, "bh_getCartEntity");
+				return new double[] {horse.getZ(), horse.getY(), pulled == null ? 0.0 : ((net.minecraft.world.phys.Vec3) call(pulled, "gluedRenderPosition", 1.0F)).y};
+			});
+			lowest = Math.min(lowest, at[1] - top);
+			highest = Math.max(highest, at[1] - top);
+			sunk = cart ? Math.min(sunk, at[2] - top) : 0.0;
+			if (at[0] < -40.0 && at[0] > -56.0) {
+				fast = Math.max(fast, lastZ - at[0]);
+				slow = Math.min(slow, lastZ - at[0]);
+			}
+			lastZ = at[0];
+			if (at[0] < -45.0 && over++ == 0) {
+				sideScreenshot(ctx, "icy_hole_" + width + "_" + spurs + "_" + breed);
+				lastZ = ctx.computeOnClient(mc -> mc.player.getVehicle().getZ());
+			}
+			if (at[0] < -60.0) {
+				break;
+			}
+		}
+		final int jumped = ride(ctx, s -> s.holesJumped) - before;
+		final double z = lastZ;
+		log("  jumped %d, got to z %.1f, y %.2f to %.2f, cart as low as %.2f, %.2f to %.2f blocks a tick", jumped, z, lowest, highest, sunk, slow, fast);
+		if (cart && spurs > 1 && width <= 4) {
+			check("it jumps the hole by itself", jumped, 1, 1);
+			check("...lands beyond it (blocks along)", -z, 60.0, 62.0);
+			check("...and never went down it (blocks below the edge)", -lowest, -0.01, 0.05);
+			check("...no higher than it must (blocks)", highest, 0.5, 1.7);
+			check("...without a halt (least of its pace)", slow / fast, 0.6, 1.0);
+			check("...nor does the cart (blocks below the edge)", -sunk, -1.0, 0.3);
+		} else {
+			check("it doesn't jump by itself", jumped, 0, 0);
+			if (cart) {
+				check("...nor go down it (blocks below the edge)", -lowest, -0.01, 0.05);
+			}
+		}
+		stop(ctx, input);
+		dismount(ctx, input);
+	}
+
+	/** Rock right behind the horse, where the bench is: the driver isn't left in it (user, 2026-12-27). */
+	private void cartInRock(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String breed) {
+		section("Icy's cart in the rock behind a " + breed);
+		final int x = nextLane();
+		final int id = summon(ctx, world, breed, UPGRADED + ",NoAI:1b", x, GROUND);
+		onHorse(world, id, horse -> gear(horse, "STABILIZER", item("horse_cart_gear")));
+		ctx.waitTicks(10);
+		board(ctx, world, x);
+		world.getServer().runCommand(String.format(Locale.ROOT, "fill %d %d 2 %d %d 8 minecraft:stone", x - 3, GROUND, x + 3, GROUND + 4));
+		ctx.waitTicks(10);
+		int inWall = 0;
+		for (int i = 0; i < 30; i++) {
+			ctx.waitTick();
+			inWall += ctx.computeOnClient(mc -> mc.player.isInWall()) ? 1 : 0;
+		}
+		sideScreenshot(ctx, "icy_rock_" + breed);
+		check("the driver's eyes are out of the rock (ticks in it, of 30)", inWall, 0, 0);
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		ctx.waitTicks(100);
+		check("...and ridden on, they sit back on the bench (blocks behind the horse)", -ctx.computeOnClient(mc -> forwardOf(mc.player.getVehicle(), mc.player)), 1.3, 3.5);
+		stop(ctx, input);
+		dismount(ctx, input);
+	}
+
+	/** On foot beside a cart still up on the ledge its horse came down, it and the animal in it stay in view (user, 2026-12-27). */
+	private void cartFromBelow(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String breed) {
+		section("Icy's cart seen from under it, behind a " + breed);
+		final int x = nextLane();
+		final int top = GROUND + 2;
+		final TestServerContext server = world.getServer();
+		server.runCommand(String.format(Locale.ROOT, "fill %d %d -5 %d %d 12 minecraft:stone", x - 4, GROUND, x + 4, top - 1));
+		final int id = summon(ctx, world, breed, UPGRADED + ",NoAI:1b", x, top);
+		onHorse(world, id, horse -> gear(horse, "STABILIZER", item("horse_cart_gear")));
+		ctx.waitTicks(10);
+		server.runCommand(String.format(Locale.ROOT, "summon minecraft:sheep %d %d 3 {NoAI:1b,Tags:[\"below_%d\"]}", x, top, x));
+		ctx.waitTicks(3);
+		server.runOnServer(s -> s.overworld().getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(net.minecraft.world.entity.Mob.class),
+			mob -> mob.entityTags().contains("below_" + x)).forEach(mob -> mob.startRiding(cartOf(horse(s, id)), true, false)));
+		board(ctx, world, x, top);
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		for (int i = 0; i < 200 && ctx.computeOnClient(mc -> mc.player.getVehicle().getY()) > GROUND + 0.1; i++) {
+			ctx.waitTick();
+		}
+		// (Held there, its cart still up on the ledge.)
+		onHorse(world, id, horse -> horse.setNoAi(true));
+		dismount(ctx, input);
+		ctx.waitTicks(20);
+		ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+		int looks = 0;
+		int hidden = 0;
+		int hiddenCargo = 0;
+		double rise = 0.0;
+		for (int i = 0; i < 24; i++) {
+			// (On the ground in front of the ledge, near and further, looking at the middle of the cart as drawn.)
+			final double side = -3.0 + (i % 8) * 0.85;
+			final double z = -5.7 - (i / 8) * 1.0;
+			final double[] at = ctx.computeOnClient(mc -> {
+				final CartTrail.Lean cart = IcyCompat.cartLean(mc.level.getEntity(id));
+				final net.minecraft.world.phys.Vec3 drawn = (net.minecraft.world.phys.Vec3) call(cart, "gluedRenderPosition", 1.0F);
+				final float yaw = cart.horsingaround$yaw(1.0F) * Mth.DEG_TO_RAD;
+				return new double[] {drawn.x + Mth.sin(yaw) * 2.2, drawn.y + 1.2, drawn.z - Mth.cos(yaw) * 2.2, cart.horsingaround$rise(1.0F)};
+			});
+			rise = at[3];
+			server.runCommand(String.format(Locale.ROOT, "tp @p %.2f %d %.2f facing %.2f %.2f %.2f", x + 0.5 + side, GROUND, z, at[0], at[1], at[2]));
+			ctx.waitTicks(2);
+			final int[] seen = ctx.computeOnClient(mc -> {
+				final Entity cart = (Entity) IcyCompat.cartLean(mc.level.getEntity(id));
+				final net.minecraft.client.renderer.culling.Frustum view = mc.gameRenderer.mainCamera().getCullFrustum();
+				final net.minecraft.world.phys.Vec3 eye = mc.gameRenderer.mainCamera().position();
+				return new int[] {
+					mc.levelExtractor.isEntityVisible(cart, view, eye.x, eye.y, eye.z, 1.0F, 0L) ? 0 : 1,
+					cart.getPassengers().isEmpty() ? 100 : mc.levelExtractor.isEntityVisible(cart.getPassengers().getFirst(), view, eye.x, eye.y, eye.z, 1.0F, 0L) ? 0 : 1
+				};
+			});
+			looks++;
+			hidden += seen[0];
+			hiddenCargo += seen[1];
+			if (i == 12) {
+				screenshot(ctx, "icy_below_" + breed);
+			}
+		}
+		ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		log("  (cart drawn %.2f above its horse, looked at from %d places)", rise, looks);
+		check("the cart is still up on the ledge (blocks above its horse)", rise, 0.5, 2.5);
+		check("the cart is drawn from every place (left out)", hidden, 0, 0);
+		check("...and the sheep in it (left out)", hiddenCargo, 0, 0);
+	}
+
+	/**
+	 * W at a view behind it, in a pit size x size with walls too high to jump: with the way out two blocks up behind it it gets
+	 * out by itself, and with none ({@code deep}) it still comes round.
+	 */
+	private void cartPit(
+		final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String breed, final int size, final boolean deep
+	) {
+		final TestServerContext server = world.getServer();
+		final int x = nextLane();
+		final int id = summon(ctx, world, breed, UPGRADED + ",NoAI:1b", x, GROUND);
+		onHorse(world, id, horse -> gear(horse, "STABILIZER", item("horse_cart_gear")));
+		ctx.waitTicks(10);
+		board(ctx, world, x);
+		server.runCommand(String.format(Locale.ROOT, "tp @e[tag=icy_%d,limit=1] %.1f %d %.1f 180 0", x, x + size * 0.5, GROUND, size * 0.5));
+		ctx.waitTicks(3);
+		server.runCommand(String.format(Locale.ROOT, "fill %d %d -4 %d %d -1 minecraft:stone", x - 4, GROUND, x + size + 3, GROUND + 3));
+		server.runCommand(String.format(Locale.ROOT, "fill %d %d 0 %d %d %d minecraft:stone", x - 4, GROUND, x - 1, GROUND + 3, size - 1));
+		server.runCommand(String.format(Locale.ROOT, "fill %d %d 0 %d %d %d minecraft:stone", x + size, GROUND, x + size + 3, GROUND + 3, size - 1));
+		server.runCommand(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone", x - 4, GROUND, size, x + size + 3, GROUND + (deep ? 3 : 1), size + 20));
+		input.lookAt(0.0F, 10.0F);
+		ctx.waitTicks(20);
+		input.holdKey(o -> o.keyUp);
+		int ticks = 0;
+		while (ticks < 300 && ctx.computeOnClient(mc -> deep ? Math.abs(Mth.wrapDegrees(mc.player.getVehicle().getYRot())) > 10.0F
+			: mc.player.getVehicle().getY() < GROUND + 1.9 || mc.player.getVehicle().getZ() < size + 0.5)) {
+			ctx.waitTick();
+			ticks++;
+		}
+		screenshot(ctx, "icy_pit_" + size + (deep ? "_deep_" : "_") + breed);
+		check(deep ? "in a pit " + size + " blocks wide with no way out it comes round to a view behind it (ticks)"
+			: "in a pit " + size + " blocks wide it gets out two blocks up behind it, on W alone (ticks)", ticks, 10, deep ? 80 : 90);
+		stop(ctx, input);
+		dismount(ctx, input);
+	}
+
+	private static double width(final ClientGameTestContext ctx) {
+		return ctx.computeOnClient(mc -> (double) mc.player.getVehicle().getBbWidth());
+	}
+
 	/** The most the rate of change of each of a few values changed from one tick to the next: how sudden the motion is. */
 	private static final class Kicks {
 		final double[] most = new double[3];
@@ -1900,6 +2343,179 @@ public final class IcyFeaturesTest implements ClientGameTest {
 				.invoke(null, server.getPlayerList().getPlayers().getFirst().getUUID(), on);
 		} catch (final ReflectiveOperationException e) {
 			throw new IllegalStateException("Icy's charge toggle changed", e);
+		}
+	}
+
+	// ---- The charge ----
+
+	/** What one charge did to whatever stood in the lane. */
+	private record Bash(double lost, String source, boolean credited, int meter, boolean thud, double pace, double after) {
+	}
+
+	/** Icy's own charge on this mod's riding: a hostile mob is bashed as on Icy's riding, the horse keeps its pace, and other animals are left be. */
+	private void bash(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Icy's charge");
+		setRidingStyle(ctx, world, HorseConfig.RidingStyle.ICYS);
+		final Bash icys = charge(ctx, input, world, "american_paint_horse", "husk", 1)[0];
+		setRidingStyle(ctx, world, HorseConfig.RidingStyle.HORSING_AROUND);
+		final Bash ours = charge(ctx, input, world, "american_paint_horse", "husk", 1)[0];
+		log("  into a husk on Icy's riding: %s%n  on this mod's: %s", icys, ours);
+		check("a husk galloped into is bashed about as hard as on Icy's riding (damage, / Icy's)", ours.lost / Math.max(icys.lost, 0.1), 0.8, 1.4);
+		check("...by Icy's charge, to the rider's credit", ours.source.contains("horse_bash") && ours.credited);
+		check("...with its thud, and its meter full before (percent)", ours.thud ? ours.meter : -1, 100, 100);
+		check("...and the horse keeps its pace (after the bash, / before)", ours.after / ours.pace, 0.95, 1.05);
+		check("a cow galloped into isn't bashed (damage)", charge(ctx, input, world, "american_paint_horse", "cow", 1)[0].lost, 0.0, 0.0);
+		final Bash[] chain = charge(ctx, input, world, "percheron_horse", "husk", 2);
+		check("a bonded Percheron bashes straight on into the next husk (its Chain Charge)", chain[0].source.contains("horse_bash") && chain[1].source.contains("horse_bash"));
+	}
+
+	/** Gallops the breed into {@code count} of the target in a row, and reports what became of each. */
+	private Bash[] charge(
+		final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String breed, final String target, final int count
+	) {
+		final int x = nextLane();
+		final int id = summon(ctx, world, breed, SADDLE, x, GROUND);
+		onHorse(world, id, horse -> call(horse, "bh_setBond", 100));
+		for (int i = 0; i < count; i++) {
+			world.getServer().runCommand(String.format(Locale.ROOT,
+				"summon minecraft:%s %d.5 %d -%d.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"bashed_%d_%d\"]}", target, x, GROUND, 45 + i * 10, x, i));
+		}
+		board(ctx, world, x);
+		final net.minecraft.world.entity.LivingEntity[] victims = new net.minecraft.world.entity.LivingEntity[count];
+		world.getServer().runOnServer(server -> {
+			for (int i = 0; i < count; i++) {
+				final String tag = "bashed_" + x + "_" + i;
+				victims[i] = server.overworld().getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(LivingEntity.class), h -> h.entityTags().contains(tag)).getFirst();
+			}
+		});
+		final boolean[] thud = new boolean[1];
+		final net.minecraft.client.sounds.SoundEventListener ear = (sound, set, range) -> thud[0] |= sound.getIdentifier().getPath().contains("thud");
+		ctx.runOnClient(mc -> mc.getSoundManager().addListener(ear));
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		if (managed(ctx)) {
+			spurs(ctx, input, 3);
+		}
+		int meter = -1;
+		double pace = 0.0;
+		double after = 0.0;
+		for (int i = 0; i < 200; i++) {
+			ctx.waitTick();
+			final double[] now = ctx.computeOnClient(mc -> {
+				final Entity v = mc.player.getVehicle();
+				return new double[] {v.getZ(), Math.hypot(v.getX() - v.xo, v.getZ() - v.zo), (int) call(v, "bh_getCharge")};
+			});
+			if (now[0] > -42.0) {
+				pace = now[1];
+				meter = Math.max(meter, (int) now[2]);
+			}
+			after = now[1];
+			if (now[0] < -43.0 - count * 10) {
+				break;
+			}
+		}
+		ctx.runOnClient(mc -> mc.getSoundManager().removeListener(ear));
+		final int most = meter;
+		final double paced = pace;
+		final double left = after;
+		final Bash[] bashes = world.getServer().computeOnServer(server -> java.util.Arrays.stream(victims).map(victim -> new Bash(
+			victim.getMaxHealth() - Math.max(victim.getHealth(), 0.0F),
+			victim.getLastDamageSource() == null ? "none" : victim.getLastDamageSource().getMsgId(),
+			victim.getKillCredit() instanceof net.minecraft.world.entity.player.Player, most, thud[0], paced, left)).toArray(Bash[]::new));
+		stop(ctx, input);
+		dismount(ctx, input);
+		for (int i = 0; i < count; i++) {
+			world.getServer().runCommand("kill @e[tag=bashed_" + x + "_" + i + "]");
+		}
+		world.getServer().runCommand("kill @e[tag=icy_" + x + "]");
+		return bashes;
+	}
+
+	/** Icy's Brick Break, switched on: a galloping Shire or Belgian goes through a wall rather than braking for it, but still round a tree. */
+	private void brick(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Icy's Brick Break");
+		abilities(world, true);
+		double[] ride = into(ctx, input, world, "shire_horse", 6, "oak_planks");
+		check("a bonded Shire gallops through a plank wall (blocks past it)", ride[0], 5.0, 40.0);
+		check("...smashing a hole (blocks)", ride[1], 6, 9);
+		ride = into(ctx, input, world, "belgian_horse", 3, "oak_planks");
+		check("a bonded Belgian gallops through the wall of a house rather than round it (blocks past it)", ride[0], 5.0, 40.0);
+		check("...smashing a hole (blocks)", ride[1], 6, 9);
+		ride = into(ctx, input, world, "shire_horse", 0, "oak_log");
+		check("...but goes round a tree (blocks past it)", ride[0], 5.0, 40.0);
+		check("...leaving it standing (blocks smashed)", ride[1], 0, 0);
+		ride = into(ctx, input, world, "shire_horse", 6, "stone");
+		check("...and brakes for a wall it can't smash (blocks past it)", ride[0], -8.0, 0.0);
+		abilities(world, false);
+		ride = into(ctx, input, world, "shire_horse", 6, "oak_planks");
+		check("with Brick Break off, it brakes for a plank wall too (blocks past it)", ride[0], -8.0, 0.0);
+	}
+
+	/** Gallops the bonded breed at a wall, {@code wide} blocks each side of its line: how far past it gets, and how many blocks of it are gone. */
+	private double[] into(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String breed, final int wide, final String block) {
+		final int x = nextLane();
+		final int id = summon(ctx, world, breed, SADDLE, x, GROUND);
+		onHorse(world, id, horse -> call(horse, "bh_setBond", 100));
+		world.getServer().runCommand(String.format(Locale.ROOT, "fill %d %d -46 %d %d -46 minecraft:%s", x - wide, GROUND, x + wide, GROUND + 3, block));
+		board(ctx, world, x);
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		if (managed(ctx)) {
+			spurs(ctx, input, 3);
+		}
+		double furthest = 0.0;
+		for (int i = 0; i < 140 && furthest > -54.0; i++) {
+			ctx.waitTick();
+			furthest = Math.min(furthest, ctx.computeOnClient(mc -> mc.player.getVehicle().getZ()));
+		}
+		final int gone = world.getServer().computeOnServer(server -> count(server.overworld(), x - wide, GROUND, -46, x + wide, GROUND + 3, -46, Blocks.AIR));
+		stop(ctx, input);
+		dismount(ctx, input);
+		world.getServer().runCommand("kill @e[tag=icy_" + x + "]");
+		return new double[] {-46.0 - furthest, gone};
+	}
+
+	/** Icy's Percheron and Icelandic go through cobwebs and berry bushes as if they weren't there; another breed keeps out. */
+	private void snags(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Icy's breeds that nothing snags");
+		for (final String breed : new String[] {"percheron_horse", "icelandic_horse", "american_paint_horse"}) {
+			for (final String block : new String[] {"cobweb", "sweet_berry_bush[age=3]"}) {
+				final int x = nextLane();
+				summon(ctx, world, breed, SADDLE, x, GROUND);
+				world.getServer().runCommand(String.format(Locale.ROOT, "fill %d %d -32 %d %d -30 minecraft:grass_block", x - 9, GROUND - 1, x + 9, GROUND - 1));
+				world.getServer().runCommand(String.format(Locale.ROOT, "fill %d %d -32 %d %d -30 minecraft:%s", x - 9, GROUND, x + 9, GROUND, block));
+				board(ctx, world, x);
+				input.lookAt(180.0F, 10.0F);
+				input.holdKey(o -> o.keyUp);
+				spurs(ctx, input, 3);
+				double furthest = 0.0;
+				for (int i = 0; i < 140 && furthest > -40.0; i++) {
+					ctx.waitTick();
+					furthest = Math.min(furthest, ctx.computeOnClient(mc -> mc.player.getVehicle().getZ()));
+				}
+				check(breed + " galloped at " + block + ", " + (breed.startsWith("american") ? "keeps out" : "goes through") + " (blocks past it)", -32.0 - furthest,
+					breed.startsWith("american") ? -40.0 : 5.0, breed.startsWith("american") ? 2.0 : 40.0);
+				stop(ctx, input);
+				dismount(ctx, input);
+				world.getServer().runCommand("kill @e[tag=icy_" + x + "]");
+			}
+		}
+	}
+
+	/** Switches Icy's Brick Break (off by default) on or off, as its settings do. */
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	private static void abilities(final TestSingleplayerContext world, final boolean on) {
+		try {
+			final java.lang.reflect.Field field = Class.forName("icy.betterhorses.net.BhConfig").getDeclaredField("abilities");
+			field.setAccessible(true);
+			final Class ability = Class.forName("icy.betterhorses.net.BhAbility");
+			final java.util.Map switches = (java.util.Map) field.get(null);
+			world.getServer().runOnServer(server -> {
+				switches.put(Enum.valueOf(ability, "SHIRE_BRICK"), on);
+				switches.put(Enum.valueOf(ability, "BELGIAN_BRICK"), on);
+			});
+		} catch (final ReflectiveOperationException e) {
+			throw new IllegalStateException("Icy's ability switches changed", e);
 		}
 	}
 

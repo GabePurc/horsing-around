@@ -65,9 +65,9 @@ reports into `build/run/clientGameTest/` (26.3; `clientGameTest-<version>[-<load
   plan times in `horsingaround-perf-report.txt`.
 - `-Pprofile`, any run: a Java Flight Recording (`horsingaround-profile.jfr`, run folder).
 - `-Ptests=store`: films the README's clips and stills in a generated world (`StoreMediaTest`, `FilmCamera`; `-Pscenario=gaits,river`
-  for some), with ATMOSPHERICS for the sky. `scripts/store-media.sh` turns them into `docs/media/`, as MP4 and animated WebP. Every
+  for some), with ATMOSPHERICS for the sky. `scripts/store-media.sh` turns them into `docs/media/`. Every
   client test run clears `build/run/clientGameTest`, so encode before the next run. Stills may use shaders; the user wants clips
-  without, which are easier to see.
+  without.
 - `-Psmooth=<folder>`, any client test run: how sharply each drawn part (body, tilt, lean, camera, legs) changes pace, by
   section (`SmoothProbe`); `-PsmoothDump=<names>` adds the frames round the hardest.
 - `-PshaderPack=<zip>`, any 26.3 client test run: Iris with that pack (its shadows come first only up to 1.21.11).
@@ -107,7 +107,7 @@ Horse mods with no 26.3 build run in dev games on their own (`gradle/client-test
 `:1.21.1-neoforge:runCompat`, or one pack: `genetics`, `geneticsRide` (our ride tests on its horse), `livestock`, `livestockGenetics`.
 
 The `realcamera` pack rides first person over steps in each of Real Camera's modes (`RealCameraTest`). Leawind's Third Person
-stops at 26.2: `-Pleawind -Ptests=thirdperson` (Fabric 1.20.1, 1.21.1, 26.2).
+stops at 26.2: `-Pleawind -Ptests=thirdperson` (Fabric 1.20.1, 1.21.1, 26.2; NeoForge 1.21.1 has its 2.x).
 The `spatialgui` pack opens screens from the saddle (`SpatialGuiTest`, on the real clock Spatial GUI eases by); before 26.3,
 `-PspatialGui -Ptests=spatialgui`.
 
