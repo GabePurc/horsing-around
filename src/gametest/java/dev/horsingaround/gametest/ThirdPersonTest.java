@@ -51,10 +51,39 @@ public final class ThirdPersonTest implements ClientGameTest {
 		}
 		this.ctx = ctx;
 		boolean completed = false;
+		try {
+			ride(ctx);
+			if (LEAWIND_LOADED && !CONTROL) {
+				// (Leaving crashed Leawind's 2.x when the view went back to first person with no player.)
+				try (TestSingleplayerContext next = ctx.worldBuilder().create()) {
+					ctx.waitTicks(20);
+					check("the next world is in first person again", ctx.computeOnClient(mc -> mc.options.getCameraType()) == CameraType.FIRST_PERSON);
+				}
+			}
+			completed = true;
+		} finally {
+			if (!completed) {
+				this.failures++;
+				log("INCOMPLETE: the run stopped early (see the log for the exception)");
+			}
+			writeReport();
+		}
+		TestSummary.failed(this.failures, "horsingaround-thirdperson-report.txt");
+	}
+
+	private void ride(final ClientGameTestContext ctx) {
 		try (LogWatch watch = LogWatch.begin();
 			TestSingleplayerContext world = ctx.worldBuilder()
 				.adjustSettings(settings -> settings.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE))
 				.create()) {
+			// (A mod's welcome screens, up a moment after joining and one after another, would pause the world.)
+			for (int quiet = 0, most = 100; quiet < most; quiet++) {
+				ctx.waitTick();
+				if (closeModScreen(ctx)) {
+					quiet = 0;
+					most = 300;
+				}
+			}
 			final TestServerContext server = world.getServer();
 			server.runCommand("time set noon");
 			server.runCommand(Versions.rule("spawn_mobs") + " false");
@@ -63,9 +92,8 @@ public final class ThirdPersonTest implements ClientGameTest {
 			ctx.waitTicks(20);
 
 			turnAndAim(ctx, world);
-			if (!LEAWIND_LOADED) {
+			if (CONTROL || !LEAWIND_LOADED) {
 				check("Leawind's Third Person is loaded (run with -Pleawind)", CONTROL);
-				completed = true;
 				return;
 			}
 
@@ -133,15 +161,11 @@ public final class ThirdPersonTest implements ClientGameTest {
 			final List<String> problems = watch.matching("horsingaround", "Exception", "moved wrongly", "moved too quickly", "was expected to be controlling");
 			problems.forEach(line -> log("  %s", line));
 			check("no server corrections, exceptions or mod warnings on the whole run", problems.isEmpty());
-			completed = true;
-		} finally {
-			if (!completed) {
-				this.failures++;
-				log("INCOMPLETE: the run stopped early (see the log for the exception)");
-			}
-			writeReport();
+
+			section("Leaving the world from the saddle");
+			mount(ctx, world);
+			check("riding in third person", ctx.computeOnClient(mc -> mc.options.getCameraType()) == CameraType.THIRD_PERSON_BACK);
 		}
-		TestSummary.failed(this.failures, "horsingaround-thirdperson-report.txt");
 	}
 
 	/**
@@ -162,6 +186,7 @@ public final class ThirdPersonTest implements ClientGameTest {
 			float turned = 0.0F;
 			double worst = 0.0;
 			for (int tick = 0; tick < 50; tick++) {
+				closeModScreen(ctx);
 				if (tick < 30) {
 					turnView(ctx, perTick);
 					turned += perTick;
@@ -194,6 +219,7 @@ public final class ThirdPersonTest implements ClientGameTest {
 				double worst = 0.0;
 				input.holdKey(o -> o.keyUse);
 				for (int tick = 0; tick < 60; tick++) {
+					closeModScreen(ctx);
 					ctx.waitTick();
 					final float[] now = ctx.computeOnClient(mc -> new float[] {cameraYaw(mc), cameraPitch(mc)});
 					final float yaw = Mth.wrapDegrees(now[0] - from[0]);
@@ -290,7 +316,25 @@ public final class ThirdPersonTest implements ClientGameTest {
 		ctx.waitTicks(2);
 		server.runCommand("ride @p mount @e[type=" + TestHorse.TYPE + ",tag=thirdperson,limit=1]");
 		ctx.waitFor(mc -> mc.player != null && mc.player.getVehicle() instanceof AbstractHorse);
-		ctx.waitTicks(20);
+		// (A mod's screen on turning to third person would let go of the keys.)
+		for (int tick = 0; tick < 20; tick++) {
+			ctx.waitTick();
+			closeModScreen(ctx);
+		}
+	}
+
+	/** Turns down a screen another mod put up ("Not now" if it has that button, or else closed), saying so in the report. */
+	private boolean closeModScreen(final ClientGameTestContext ctx) {
+		final String screen = ctx.computeOnClient(mc -> mc.gui.screen() == null ? "net.minecraft." : mc.gui.screen().getClass().getName());
+		if (screen.startsWith("net.minecraft.")) {
+			return false;
+		}
+		final boolean notNow = ctx.tryClickScreenButton("Not now");
+		if (!notNow) {
+			ctx.setScreen(() -> null);
+		}
+		log("  (%s: %s)", screen, notNow ? "Not now" : "closed");
+		return true;
 	}
 
 	/** Mouse movement: what the game does with it (Leawind's view turns its own camera instead of the rider). */

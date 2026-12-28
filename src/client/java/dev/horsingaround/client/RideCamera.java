@@ -85,12 +85,15 @@ public final class RideCamera {
 				eyeY = eyeYO = eyeYEase = player.getEyeY() + seatRise(player, s, 1.0F);
 				lastPitch = player.getXRot();
 				pitchIdleTicks = 0;
-			} else {
-				if (switchedPerspective && CameraMods.isThirdPersonBack(minecraft)) {
-					CameraMods.setCameraType(minecraft, CameraType.FIRST_PERSON);
-				}
-				switchedPerspective = false;
 			}
+		}
+		if (switchedPerspective && s == null && player != null) {
+			// (Not until there is a player: leaving the world from the saddle, Leawind's 2.x crashes on a view that changes with
+			// none. The next world gives the view back.)
+			if (CameraMods.isThirdPersonBack(minecraft)) {
+				CameraMods.setCameraType(minecraft, CameraType.FIRST_PERSON);
+			}
+			switchedPerspective = false;
 		}
 		ride = s;
 		// (Paused, the world stands still, and so does the view: no easing the pitch while the game menu is open.)
