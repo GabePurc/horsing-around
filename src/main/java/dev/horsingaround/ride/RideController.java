@@ -190,8 +190,10 @@ public final class RideController {
 
 		if (s.swimming) {
 			swim(horse, s, depth, forward || jumps > 0);
+		} else if (s.bankTicks > 0 && s.bankBack && !(s.bankTicks > s.bankDuration && horse.onGround())) {
+			heave(horse, s);
 		} else if (s.bankTicks > 0) {
-			// Hooves on the bank: out of the water.
+			// Hooves on the bank: out of the water, or up the step.
 			s.bankTicks = 0;
 			s.bankClimbs++;
 		} else if (depth > 0.0 && (forward || jumps > 0)) {
@@ -199,6 +201,8 @@ public final class RideController {
 			if (lookForBank(horse, s, depth, true)) {
 				heave(horse, s);
 			}
+		} else if (pulling && back && s.speed < 0.0F && depth == 0.0 && horse.onGround() && lookForStepBehind(horse, s)) {
+			heave(horse, s);
 		}
 
 		// Ledges up to 2 blocks: riding at one at a walk or trot, the horse jumps up it in its stride; pressing jump at one
@@ -253,10 +257,7 @@ public final class RideController {
 					// the top until it comes back down to it.
 					final int over = ticksAbove(lift, hurdle - horse.getY(), gravity);
 					final int up = ticksToClimbBallistic(lift, hurdle - horse.getY(), gravity);
-					final float rad = horse.getYRot() * Mth.DEG_TO_RAD;
-					final Vec3 movement = horse.getDeltaMovement();
-					final float pace = (float) (movement.x * -Mth.sin(rad) + movement.z * Mth.cos(rad))
-						+ (float) horse.getAttributeValue(Attributes.MOVEMENT_SPEED) * Math.max(s.speed, 0.0F);
+					final float pace = pace(horse, s);
 					s.jumpLift = lift;
 					final float needed = Math.max((Awareness.hurdleClear + HURDLE_MARGIN) / Math.max(over, 1),
 						(Awareness.hurdleClear - Awareness.hurdleFace + HURDLE_MARGIN) / Math.max(over - up, 1));
@@ -278,6 +279,8 @@ public final class RideController {
 					s.jumpRecovery = JUMP_RECOVERY_TICKS;
 					exert(horse, s, JUMP_STAMINA_COST);
 				}
+			} else if (pulling && forward && s.speed >= CART_JUMP_PACE && s.gapAhead <= Awareness.HOLE_EDGE + 0.5F && s.ledgeTicks == 0 && Awareness.hole(horse)) {
+				jumpHole(horse, s);
 			}
 		}
 		if (s.jumpBuffer > 0) {
@@ -320,6 +323,10 @@ public final class RideController {
 				// horse points the other way from where the rider wants the cart to come round, and eases back into line.
 				final float swing = Mth.clamp(Mth.wrapDegrees(targetYaw - s.cartYaw) * CART_BACK_GAIN, -CART_BACK_SWING, CART_BACK_SWING);
 				s.yawVelocity = Mth.clamp(Mth.wrapDegrees(s.cartYaw - swing - horse.getYRot()), -CART_BACK_TURN, CART_BACK_TURN);
+				s.heading = horse.getYRot() + s.yawVelocity;
+				s.bankRate = s.yawVelocity;
+			} else if (cartStuck(horse, s, forward)) {
+				s.yawVelocity = Mth.clamp(s.yawVelocity, -CART_STUCK_TURN, CART_STUCK_TURN);
 				s.heading = horse.getYRot() + s.yawVelocity;
 				s.bankRate = s.yawVelocity;
 			} else {
@@ -445,6 +452,47 @@ public final class RideController {
 		s.ledgeLift = 0.0F;
 	}
 
+	/** How fast it goes along its heading this tick, blocks. */
+	private static float pace(final AbstractHorse horse, final RideState s) {
+		final float rad = horse.getYRot() * Mth.DEG_TO_RAD;
+		final Vec3 movement = horse.getDeltaMovement();
+		return (float) (movement.x * -Mth.sin(rad) + movement.z * Mth.cos(rad))
+			+ (float) horse.getAttributeValue(Attributes.MOVEMENT_SPEED) * Math.max(s.speed, 0.0F);
+	}
+
+	/** Jumps the hole {@link Awareness#hole} found: as low as carries it over at its pace, else as fast as a hurdle's jump may go; too wide for that, not at all. */
+	private static void jumpHole(final AbstractHorse horse, final RideState s) {
+		final double gravity = Vanilla.gravity(horse);
+		final float pace = pace(horse, s);
+		final double rise = Awareness.gapGround - horse.getY();
+		float lift = 0.0F;
+		float needed = Float.MAX_VALUE;
+		for (float hop = HOLE_HOP; hop <= HOLE_HOP_MOST + 0.01F && needed > pace; hop += 0.2F) {
+			lift = Math.max(launchSpeed(Math.max(hop, rise + HURDLE_CLEARANCE), gravity), JUMP_MIN_VELOCITY);
+			needed = (Awareness.gapLanding + HURDLE_MARGIN) / Math.max(ticksAbove(lift, rise, gravity), 1);
+		}
+		if (needed > Math.max(pace, HURDLE_MAX_FORWARD)) {
+			return;
+		}
+		s.jumpLift = lift;
+		s.hurdleForward = Math.max(pace, needed);
+		s.hurdleYaw = horse.getYRot();
+		s.holesJumped++;
+		final float rad = s.hurdleYaw * Mth.DEG_TO_RAD;
+		s.spanAlongX = -Mth.sin(rad);
+		s.spanAlongZ = Mth.cos(rad);
+		s.spanX = horse.getX() + s.spanAlongX * Awareness.gapEdge();
+		s.spanZ = horse.getZ() + s.spanAlongZ * Awareness.gapEdge();
+		s.spanLength = Awareness.gapLanding - Awareness.gapEdge();
+		s.spanFrom = horse.getY();
+		s.spanTo = Awareness.gapGround;
+		s.spanUntil = horse.tickCount + HOLE_SPAN_TICKS;
+		s.pendingJump = HOLE_JUMP_POWER;
+		s.leapt = true;
+		s.jumpRecovery = JUMP_RECOVERY_TICKS;
+		exert(horse, s, JUMP_STAMINA_COST);
+	}
+
 	/** Takeoff speed whose arc (gravity and drag as vanilla's) peaks at least {@code height} up. */
 	private static float launchSpeed(final double height, final double gravity) {
 		for (float launch = 0.3F; launch < 1.5F; launch += 0.01F) {
@@ -546,6 +594,21 @@ public final class RideController {
 		return maxTurnRate(metresPerSecond, 0.0F);
 	}
 
+	/** Whether a horse pulling a cart is asked on but gets nowhere, for a while now. */
+	private static boolean cartStuck(final AbstractHorse horse, final RideState s, final boolean forward) {
+		final double dx = horse.getX() - s.cartStuckX;
+		final double dz = horse.getZ() - s.cartStuckZ;
+		// (Turning, it shuffles about in a pit wider than itself: that isn't getting anywhere.)
+		final double reach = s.cartStuckTicks > CART_STUCK_TICKS ? CART_FREE_REACH : CART_STUCK_REACH;
+		if (!forward || dx * dx + dz * dz > reach * reach) {
+			s.cartStuckX = horse.getX();
+			s.cartStuckZ = horse.getZ();
+			s.cartStuckTicks = 0;
+			return false;
+		}
+		return ++s.cartStuckTicks > CART_STUCK_TICKS;
+	}
+
 	/** {@link #maxTurnRate(float)} cutting this hard (0..1): sat back on its haunches, the horse has more grip and pivots faster. */
 	private static float maxTurnRate(final float metresPerSecond, final float cut) {
 		return Math.min(TURN_RATE_STILL * Mth.lerp(cut, 1.0F, CUT_RATE_SCALE),
@@ -608,17 +671,41 @@ public final class RideController {
 			return false;
 		}
 		s.bankLook = BANK_LOOK_TICKS;
-		final double top = Awareness.bank(horse, horse.getYRot(), depth);
+		final double top = Awareness.bank(horse, horse.getYRot(), Math.ceil(horse.getY() + depth - 1.0E-4) + BANK_MAX_ABOVE_WATER, false);
 		if (Double.isNaN(top) || wading && top - horse.getY() <= RIDDEN_STEP_HEIGHT) {
 			return false;
 		}
+		startHeave(horse, s, top, false);
+		return true;
+	}
+
+	/**
+	 * Backing up with a cart, a step behind too high to walk up (or a lower one it must go a little sideways for, taller rock
+	 * catching its side), but no more than CART_BACK_STEP: starts the heave up it, hindquarters first.
+	 */
+	private static boolean lookForStepBehind(final AbstractHorse horse, final RideState s) {
+		if (--s.bankLook > 0) {
+			return false;
+		}
+		s.bankLook = BANK_LOOK_TICKS;
+		final float backwards = horse.getYRot() + 180.0F;
+		final double top = Awareness.bank(horse, backwards, horse.getY() + CART_BACK_STEP + LEDGE_TOP_LAYER, true);
+		if (Double.isNaN(top) || top - horse.getY() <= RIDDEN_STEP_HEIGHT && Math.abs(Mth.wrapDegrees(Awareness.bankYaw - backwards)) < 1.0F) {
+			return false;
+		}
+		startHeave(horse, s, top, true);
+		exert(horse, s, LEDGE_STAMINA_COST);
+		return true;
+	}
+
+	private static void startHeave(final AbstractHorse horse, final RideState s, final double top, final boolean backwards) {
 		s.bankTicks = 1;
+		s.bankBack = backwards;
 		s.bankFrom = horse.getY();
 		s.bankTop = top + BANK_CLEARANCE;
-		s.bankYaw = horse.getYRot();
+		s.bankYaw = Awareness.bankYaw;
 		s.bankDuration = BANK_HEAVE_TICKS + BANK_HEAVE_TICKS_PER_BLOCK * (float) (s.bankTop - s.bankFrom);
 		s.jumpBuffer = 0;
-		return true;
 	}
 
 	/**
@@ -849,7 +936,8 @@ public final class RideController {
 			// body levels as the hindquarters come up after it. It rises no higher than the bank it ends up standing on (the
 			// lift past it that gets the box over the lip doesn't show).
 			final float progress = Math.min((s.bankTicks - 1) / s.bankDuration, 1.0F);
-			s.pitch += (HEAVE_PITCH * Mth.sin(progress * Mth.PI) - s.pitch) * HEAVE_PITCH_EASE;
+			// (Backwards up a step, the hindquarters go first: nose down.)
+			s.pitch += ((s.bankBack ? -HEAVE_PITCH : HEAVE_PITCH) * Mth.sin(progress * Mth.PI) - s.pitch) * HEAVE_PITCH_EASE;
 			final double previous = horse.yo + s.heightOffset;
 			s.heightOffset = (float) (Math.min(previous + spring(s.drawnRise, (float) (y - previous), WATER_HEIGHT_FREQUENCY), s.bankTop - BANK_CLEARANCE) - y);
 			s.flying = true;

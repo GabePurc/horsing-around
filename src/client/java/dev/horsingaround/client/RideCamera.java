@@ -359,7 +359,7 @@ public final class RideCamera {
 	private static float seatRise(final @Nullable LocalPlayer player, final RideState s, final float partialTicks) {
 		final net.minecraft.world.entity.Entity vehicle = player == null ? null : player.getVehicle();
 		final dev.horsingaround.ride.CartTrail.Lean cart = vehicle == null ? null : IcyCompat.cartLean(vehicle);
-		return cart != null ? cart.horsingaround$rise(partialTicks) : s.heightOffset(partialTicks);
+		return cart == null ? s.heightOffset(partialTicks) : cart == vehicle ? cart.horsingaround$rise(partialTicks) : cart.horsingaround$seatRise(partialTicks);
 	}
 
 	/** FOV multiplier, 1 below a trot rising to 1 + boost at full gallop. */
