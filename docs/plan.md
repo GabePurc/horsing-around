@@ -33,8 +33,8 @@ Each needs a look: a real fault, or a limit to set from the stride.
 - "Trotting up a slope of full blocks": median 0.116-0.135 against 0.12 in Icy's (its trot lifts the hooves higher), failing over
   half of runs; 0.096-0.133 without, failing 2 of 28. Its "never far above": 0.94-0.98 against 1.0; 1.20.2, 1.20.4 up to 1.005.
   Walking up, before 1.21.4: 0.110-0.121; up stair blocks, the 90th percentile 0.224-0.253 against 0.25.
-- 1.21.5 "down a mountain, layout 2" stays at its start: the test plants an oak beside it (`keepClear` after
-  `forest`). Animation pack: 0 of 4 chickens trampled (once in 200).
+- The animation pack trampled 0 of 4 chickens (once in 200).
+- 1.20.1: the drawn horse bumps on a landing (0.37 against 0.3): PR 204.
 - A game hung closing a world (26.2, once): client and server wait on each other (`ThreadingImpl`).
 - Icy's "up a 1-block step at a walk", no hoof in the step: -0.081 to -0.091 against -0.08 in a quarter of runs.
 - The nautilus in a pack rides little at times (limit 0.4): 0.54 in the horses pack; in Icy's 0.945 or 2.258, the low one more

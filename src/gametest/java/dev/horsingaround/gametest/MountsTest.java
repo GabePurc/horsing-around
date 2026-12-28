@@ -117,6 +117,7 @@ public final class MountsTest implements ClientGameTest {
 			llama(ctx, input, world);
 			vehicles(ctx, input, world);
 			mobRiders(ctx, world);
+			mountedMidRear(ctx, input, world);
 			horseAskedEarly(world);
 			serverWithoutTheMod(ctx, input, world);
 			if (IcyCompat.LOADED) {
@@ -381,6 +382,37 @@ public final class MountsTest implements ClientGameTest {
 		server.runCommand("kill @e[type=minecraft:skeleton]");
 		server.runCommand("kill @e[type=minecraft:husk]");
 		server.runCommand("difficulty peaceful");
+	}
+
+	// ---- Got on mid-rear ----
+
+	/**
+	 * Seated on a horse in the middle of a rear (by a command or another mod; getting on by hand ends the rear), the horse comes
+	 * down and rides off. 1.21.5 stops timing the rear once a player rides it, and the horse stayed up for good.
+	 */
+	private void mountedMidRear(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Seated on a rearing horse");
+		final int x = nextLane();
+		final int id = mount(ctx, world, HORSES.get(0), x).getId();
+		dismount(ctx, input);
+		final TestServerContext server = world.getServer();
+		final boolean rearing = server.computeOnServer(s -> {
+			if (!(s.overworld().getEntity(id) instanceof AbstractHorse horse)) {
+				return false;
+			}
+			horse.standIfPossible();
+			return horse.isStanding();
+		});
+		server.runCommand("ride @p mount @e[tag=mount_" + x + ",limit=1]");
+		ctx.waitFor(mc -> mc.player.getVehicle() != null);
+		check("on it as it rears", rearing && server.computeOnServer(s -> ((AbstractHorse) s.overworld().getEntity(id)).isStanding()));
+		ctx.waitTicks(30);
+		check("it comes down again", !ctx.computeOnClient(mc -> ((AbstractHorse) mc.player.getVehicle()).isStanding()));
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		ctx.waitTicks(20);
+		check("and rides off (blocks/tick)", averageSpeed(ctx, 10), 0.05, 1.0);
+		dismount(ctx, input);
 	}
 
 	// ---- Another mod's horse ----
