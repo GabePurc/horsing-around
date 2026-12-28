@@ -49,6 +49,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
@@ -66,6 +67,8 @@ public final class CartTrail {
 	/** Where a wheel's middle is across the cart, and how big it is, as Icy's models are built. */
 	private static final double WHEEL_SIDE = 1.25;
 	private static final double WHEEL_RADIUS = 0.71;
+	/** How far behind the horse's middle Icy's mod has the bench. */
+	private static final double BENCH_BEHIND = 1.4;
 	public static final int FRONT_LEFT = 0;
 	public static final int FRONT_RIGHT = 1;
 	public static final int REAR_LEFT = 2;
@@ -124,6 +127,12 @@ public final class CartTrail {
 		/** The heading of the horse pulling it, as drawn, degrees. */
 		float horsingaround$horseYaw(float partialTick);
 
+		/** Where its driver sits from the horse, with {@code seat} as Icy's mod has it and the cart at {@code yaw}. */
+		Vec3 horsingaround$seat(Vec3 seat, float yaw);
+
+		/** How far above where its driver is the driver is drawn, blocks. */
+		float horsingaround$seatRise(float partialTick);
+
 		/** Whether a wall or anything else too tall to roll over stands right behind it. */
 		boolean horsingaround$blockedBehind();
 	}
@@ -178,12 +187,23 @@ public final class CartTrail {
 		private double lastZ;
 		private double lastY;
 		private int stillTicks;
+		/** The horse's ride while the cart is carried over a hole it jumped ({@link RideState#spanX}), else null. */
+		private RideState over;
 		/** (Its own: carts tick on the server's thread and the client's.) */
 		private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
 		public Axle() {
 			Arrays.fill(this.wheel, Double.NaN);
 			Arrays.fill(this.corner, Double.NaN);
+		}
+
+		/** Carried over the hole the horse just jumped, till its rear axle is across. */
+		public void carryOver(final RideState ride, final int tick) {
+			this.over = tick < ride.spanUntil && this.along(ride, this.x, this.z) < ride.spanLength + 1.0 ? ride : null;
+		}
+
+		private double along(final RideState ride, final double x, final double z) {
+			return (x - ride.spanX) * ride.spanAlongX + (z - ride.spanZ) * ride.spanAlongZ;
 		}
 
 		/** Next time, the axle starts straight behind the horse again, on the ground. */
@@ -387,7 +407,7 @@ public final class CartTrail {
 			final double z = spot < 2 ? CART_BED_FRONT : spot < 4 ? rear + CART_BED_PAST : (CART_BED_FRONT + rear + CART_BED_PAST) * 0.5;
 			final double side = spot == 4 ? 0.0 : spot % 2 == 0 ? CART_BED_SIDE : -CART_BED_SIDE;
 			final double ground = ground(
-				level, axle.pos, Mth.floor(axle.x + alongX * (rear - z) + Mth.cos(rad) * side), Mth.floor(axle.z + alongZ * (rear - z) + Mth.sin(rad) * side),
+				level, axle, Mth.floor(axle.x + alongX * (rear - z) + Mth.cos(rad) * side), Mth.floor(axle.z + alongZ * (rear - z) + Mth.sin(rad) * side),
 				axle.y - z * restTilt + side * restRoll, hitchY
 			);
 			if (!Double.isNaN(ground) && ground != Double.NEGATIVE_INFINITY) {
@@ -498,7 +518,38 @@ public final class CartTrail {
 		out[lower] += total * (1.0 - share);
 	}
 
-	/** Whether anything too tall to roll over stands just behind the rear of the cart. */
+	/**
+	 * How far towards the horse (0..1) the driver has to sit for their eyes to be out of the blocks, behind it on a cart heading
+	 * {@code yaw}: a cart goes through walls, and its bench with it.
+	 */
+	public static float seatPull(final Axle axle, final Entity horse, final Entity driver, final float yaw) {
+		final double bench = BENCH_BEHIND + axle.behind();
+		final double dx = Mth.sin(yaw * Mth.DEG_TO_RAD) * bench;
+		final double dz = -Mth.cos(yaw * Mth.DEG_TO_RAD) * bench;
+		final double half = driver.getBbWidth() * 0.4;
+		for (int i = 0; i < 4; i++) {
+			final float at = i * 0.25F;
+			if (!inBlocks(horse.level(), axle.pos, horse.getX() + dx * (1.0F - at), driver.getEyeY(), horse.getZ() + dz * (1.0F - at), half)) {
+				return at;
+			}
+		}
+		return 1.0F;
+	}
+
+	private static boolean inBlocks(final Level level, final BlockPos.MutableBlockPos pos, final double x, final double y, final double z, final double half) {
+		for (int i = 0; i < 4; i++) {
+			pos.set(Mth.floor(x + ((i & 1) == 0 ? -half : half)), Mth.floor(y), Mth.floor(z + ((i & 2) == 0 ? -half : half)));
+			if (level.getBlockState(pos).isSuffocating(level, pos)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether anything too tall to roll over stands square behind the rear of the cart. (A tree or a corner of rock that only
+	 * catches a wheel doesn't hold it, as it doesn't going forwards: it would hold the horse fast in any rough hole.)
+	 */
 	public static boolean blockedBehind(final Axle axle, final Level level, final double hitchY, final float yaw) {
 		if (!axle.placed) {
 			return false;
@@ -506,11 +557,11 @@ public final class CartTrail {
 		final float rad = yaw * Mth.DEG_TO_RAD;
 		final double x = axle.x + Mth.sin(rad) * CART_BACK_CLEAR;
 		final double z = axle.z - Mth.cos(rad) * CART_BACK_CLEAR;
-		final double sideX = Mth.cos(rad) * WHEEL_SIDE;
-		final double sideZ = Mth.sin(rad) * WHEEL_SIDE;
-		return Double.isNaN(ground(level, axle.pos, Mth.floor(x), Mth.floor(z), hitchY, hitchY))
-			|| Double.isNaN(ground(level, axle.pos, Mth.floor(x + sideX), Mth.floor(z + sideZ), hitchY, hitchY))
-			|| Double.isNaN(ground(level, axle.pos, Mth.floor(x - sideX), Mth.floor(z - sideZ), hitchY, hitchY));
+		// (From where its rear wheels are: up a few steps from the horse, the next one isn't a wall.)
+		final double left = axle.wheel[REAR_LEFT];
+		final double right = axle.wheel[REAR_RIGHT];
+		final double from = Double.isNaN(left) || Double.isNaN(right) ? hitchY : Math.max(left, right);
+		return Double.isNaN(ground(level, axle, Mth.floor(x), Mth.floor(z), from, hitchY));
 	}
 
 	/**
@@ -542,7 +593,7 @@ public final class CartTrail {
 	private static void look(
 		final Axle axle, final int corner, final Level level, final double x, final double z, final double from, final double hitchY, final double alongX, final double alongZ
 	) {
-		final double under = ground(level, axle.pos, Mth.floor(x), Mth.floor(z), from, hitchY);
+		final double under = ground(level, axle, Mth.floor(x), Mth.floor(z), from, hitchY);
 		axle.under[corner] = under;
 		final double start = Double.isNaN(under) ? from : under == Double.NEGATIVE_INFINITY ? hitchY - 3.0 : under;
 		final double stretch = Mth.clamp(axle.pace * CART_AVERAGE_PER_SPEED, CART_AVERAGE_LEAST, CART_AVERAGE_MOST);
@@ -594,7 +645,7 @@ public final class CartTrail {
 				axle.walked = sum;
 				return best;
 			}
-			final double top = ground(level, axle.pos, bx, bz, from, hitchY);
+			final double top = ground(level, axle, bx, bz, from, hitchY);
 			if (top == Double.NEGATIVE_INFINITY) {
 				height = hitchY - 3.0;
 			} else if (!Double.isNaN(top)) {
@@ -611,7 +662,21 @@ public final class CartTrail {
 	 * inside the ground, else down to 3 below the hitch (so an arch or a cave's roof overhead isn't taken for it). Negative
 	 * infinity if there is none that far, NaN if it's over CART_WHEEL_STEP above that and the horse: a wall, not ground.
 	 */
-	private static double ground(final Level level, final BlockPos.MutableBlockPos pos, final int bx, final int bz, final double from, final double hitchY) {
+	private static double ground(final Level level, final Axle axle, final int bx, final int bz, final double from, final double hitchY) {
+		final double top = groundUnder(level, axle.pos, bx, bz, from, hitchY);
+		final RideState over = axle.over;
+		if (over == null || Double.isNaN(top)) {
+			return top;
+		}
+		// (The hole a horse at speed jumped, the cart's way carries it over as if the ground went on.)
+		final double along = axle.along(over, bx + 0.5, bz + 0.5);
+		if (along < -0.5 || along > over.spanLength + 0.5) {
+			return top;
+		}
+		return Math.max(top, Mth.lerp(Mth.clamp(along / over.spanLength, 0.0, 1.0), over.spanFrom, over.spanTo));
+	}
+
+	private static double groundUnder(final Level level, final BlockPos.MutableBlockPos pos, final int bx, final int bz, final double from, final double hitchY) {
 		// (Resting on a block's top, or a hair under it, it is above that block: the one in question is the next.)
 		int by = Mth.floor(from + GROUND_EPSILON);
 		double top = solidTop(level, pos, bx, by, bz);

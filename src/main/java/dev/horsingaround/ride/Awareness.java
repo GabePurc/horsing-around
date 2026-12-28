@@ -60,6 +60,9 @@ public final class Awareness {
 	private static final double SHAPE_PAD = 0.2;
 	/** The edge guard arms when danger or a gap is this close. */
 	private static final float GUARD_RANGE = 4.0F;
+	/** A hole is jumped from this close to its edge, looking this far. */
+	static final float HOLE_EDGE = 1.0F;
+	private static final float HOLE_LOOK = HOLE_EDGE + GAP_REACH + 2.0F;
 	/** A drop between samples bigger than this can put a moving horse in the air. */
 	private static final double EDGE = 0.4;
 
@@ -79,6 +82,11 @@ public final class Awareness {
 	/** What the last probe found (CLEAR, WALL or DANGER), and the first jumpable gap it passed (MAX_VALUE if none). */
 	private static int kind;
 	private static float gapAt;
+	/** Where the ground resumes past that gap, and how high. */
+	static float gapLanding;
+	static double gapGround;
+	/** The horse being read goes fast with a cart: it jumps holes, so one is a gap even if it could take the fall. */
+	private static boolean jumpsHoles;
 	/** The last probe's danger was a hazard with safe ground just beyond it. */
 	private static boolean hazardJumpable;
 	/** Ground height of the last column read as GROUND, and under the centre line where the last probe ended. */
@@ -156,9 +164,11 @@ public final class Awareness {
 	 */
 	static float look(final AbstractHorse horse, final RideState s, final float targetYaw, final boolean forward) {
 		body(horse);
-		final double fall = acceptableFall(horse);
 		final float blocksPerUnit = topSpeed(horse);
 		final float range = Mth.clamp(Math.abs(s.speed) * blocksPerUnit * LOOK_AHEAD_TICKS + half + STEP, LOOK_AHEAD_MIN, LOOK_AHEAD_MAX);
+		WayOut.look(horse, s, range);
+		jumpsHoles = !Float.isNaN(s.cartYaw) && s.speed >= CART_JUMP_PACE;
+		final double fall = acceptableFall(horse);
 		followLine(horse, s, targetYaw);
 		s.wayRoom -= Math.max(s.speed, 0.0F) * blocksPerUnit;
 
@@ -981,13 +991,13 @@ public final class Awareness {
 		for (float d = STEP; d <= range; d += STEP) {
 			final double x = x0 + fx * d;
 			final double z = z0 + fz * d;
-			final int c = column(level, x, z, centre, fall);
+			int c = column(level, x, z, centre, fall);
 			final double cGround = columnGround;
 			final boolean cLedge = columnLedge;
-			final int l = column(level, x - sx, z - sz, left, fall);
+			int l = column(level, x - sx, z - sz, left, fall);
 			final double lGround = columnGround;
 			final boolean lLedge = columnLedge;
-			final int r = column(level, x + sx, z + sz, right, fall);
+			int r = column(level, x + sx, z + sz, right, fall);
 			final double rGround = columnGround;
 			if (c == BLOCKED || l == BLOCKED || r == BLOCKED) {
 				kind = WALL;
@@ -1004,8 +1014,19 @@ public final class Awareness {
 				endGround = centre;
 				return d;
 			}
-			if (c == DROP && l == DROP && r == DROP) {
-				final float landing = landing(level, x0, z0, fx, fz, d, centre, fall);
+			final boolean drop = c == DROP && l == DROP && r == DROP;
+			final boolean cSunk = c == DROP || jumpsHoles && centre - cGround > HOLE_DEPTH;
+			final boolean lSunk = l == DROP || jumpsHoles && left - lGround > HOLE_DEPTH;
+			final boolean rSunk = r == DROP || jumpsHoles && right - rGround > HOLE_DEPTH;
+			final boolean sunk = cSunk && lSunk && rSunk;
+			final float landing = sunk ? landing(level, x0, z0, fx, fz, d, centre, fall) : -1.0F;
+			if (!sunk) {
+				// (Over a hole's ragged edge, the lines still on the ground hold the horse up, as over a drop.)
+				c = cSunk ? DROP : c;
+				l = lSunk ? DROP : l;
+				r = rSunk ? DROP : r;
+			}
+			if (drop || landing >= 0.0F) {
 				hazardJumpable = false;
 				if (landing < 0.0F) {
 					kind = DANGER;
@@ -1015,6 +1036,8 @@ public final class Awareness {
 				}
 				if (gapAt == Float.MAX_VALUE) {
 					gapAt = d;
+					gapLanding = landing;
+					gapGround = columnGround;
 				}
 				centre = left = right = columnGround;
 				while (profileLength < PROFILE.length && (profileLength + 1) * STEP < landing - 0.01F) {
@@ -1049,6 +1072,32 @@ public final class Awareness {
 		if (profileLength < PROFILE.length) {
 			PROFILE[profileLength++] = ground;
 		}
+	}
+
+	/**
+	 * Whether the horse is at the edge of a hole it could jump ({@link RideTuning#CART_JUMP_PACE}), with room over it for the
+	 * jump and for the body where it lands; {@link #gapLanding} and {@link #gapGround} say where that is.
+	 */
+	static boolean hole(final AbstractHorse horse) {
+		body(horse);
+		final float at = probe(horse, horse.getX(), horse.getY(), horse.getZ(), horse.getYRot(), HOLE_LOOK, acceptableFall(horse), side);
+		if (gapAt > HOLE_EDGE || gapLanding - gapAt < HOLE_WIDTH || kind != CLEAR && at < gapLanding + half + STEP) {
+			return false;
+		}
+		final Level level = horse.level();
+		final float rad = horse.getYRot() * Mth.DEG_TO_RAD;
+		final AABB over = horse.getBoundingBox().move(0.0, HOLE_HOP_MOST, 0.0);
+		for (float m = 0.0F; m < gapLanding; m++) {
+			if (!level.noBlockCollision(horse, over.move(-Mth.sin(rad) * m, 0.0, Mth.cos(rad) * m))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** How far off the last ground before the hole {@link #hole} found is. */
+	static float gapEdge() {
+		return gapAt - STEP;
 	}
 
 	/** Where safe ground resumes at about the edge's height within GAP_REACH past {@code from}, or -1. */
@@ -1190,7 +1239,7 @@ public final class Awareness {
 	 * FALL_HURT_ALLOWANCE for the horse and RIDER_FALL_HURT_ALLOWANCE for its rider, who takes the fall with it (vanilla
 	 * passes a hurting fall on to riders). The less health either has left, the more careful it is: the allowances shrink
 	 * to nothing at CAUTIOUS_HEALTH. Never one that costs the rider more than their allowance, even where the horse
-	 * itself isn't hurt (from 1.21.5 a rider is hurt from 3 blocks).
+	 * itself isn't hurt (from 1.21.5 a rider is hurt from 3 blocks). Pulling a cart, none into somewhere with no way out (WayOut).
 	 */
 	public static double acceptableFall(final AbstractHorse horse) {
 		final double horseAllowance = allowance(horse);
@@ -1207,7 +1256,7 @@ public final class Awareness {
 			}
 			fall = candidate;
 		}
-		return fall;
+		return Math.min(fall, ((RideStateHolder) horse).horsingaround$ride().cartFall);
 	}
 
 	/** The longest fall that doesn't hurt the horse at all (nor, before 1.21.5, its rider; see {@link #acceptableFall} for after). */
@@ -1717,12 +1766,12 @@ public final class Awareness {
 	}
 
 	/**
-	 * A bank a swimming horse can heave itself out onto, its face within BANK_REACH of the chest along yaw: its top no
-	 * more than BANK_MAX_ABOVE_WATER above the top of the water's block layer ({@code depth} is how far the water comes
-	 * up the body), room to rise beside it and to stand on top, and solid ground on top under part of the body. Never a
-	 * fence, wall or gate. Returns the top, or NaN.
+	 * A bank a horse can heave itself up onto (swimming, or backing up with a cart), its face within BANK_REACH of the body
+	 * along yaw: its top no higher than {@code highest}, room to rise beside it and to stand on top, and solid ground on top
+	 * under part of the body. Never a fence, wall or gate. {@code wide}: somewhere to land a little to either side will do.
+	 * Returns the top, or NaN; the heading to climb along goes in {@link #bankYaw}.
 	 */
-	static double bank(final AbstractHorse horse, final float yaw, final double depth) {
+	static double bank(final AbstractHorse horse, final float yaw, final double highest, final boolean wide) {
 		final Level level = horse.level();
 		final CollisionContext context = CollisionContext.of(horse);
 		final float rad = yaw * Mth.DEG_TO_RAD;
@@ -1739,16 +1788,15 @@ public final class Awareness {
 		if (face < 0.0F) {
 			return Double.NaN;
 		}
-		final double highest = Math.ceil(horse.getY() + depth - 1.0E-4) + BANK_MAX_ABOVE_WATER;
 		final AABB at = box.move(fx * (face + 0.05), 0.0, fz * (face + 0.05));
-		// The top of what the body runs into, looking a block above the highest it may climb so a taller bank shows.
-		double top = Double.NEGATIVE_INFINITY;
 		final int x1 = Mth.floor(at.maxX - 1.0E-7);
 		final int z1 = Mth.floor(at.maxZ - 1.0E-7);
-		final int y1 = Mth.floor(highest + 1.0);
-		for (int x = Mth.floor(at.minX); x <= x1; x++) {
-			for (int z = Mth.floor(at.minZ); z <= z1; z++) {
-				for (int y = Mth.floor(box.minY); y <= y1; y++) {
+		final int y1 = Mth.floor(highest);
+		// Up what the body runs into a block at a time, to the first top with room on it (a cave's roof over that is no matter).
+		for (int y = Mth.floor(box.minY); y <= y1; y++) {
+			double top = Double.NEGATIVE_INFINITY;
+			for (int x = Mth.floor(at.minX); x <= x1; x++) {
+				for (int z = Mth.floor(at.minZ); z <= z1; z++) {
 					final BlockState state = level.getBlockState(POS.set(x, y, z));
 					if (state.isAir()) {
 						continue;
@@ -1762,17 +1810,27 @@ public final class Awareness {
 					}
 				}
 			}
+			if (!(top > box.minY + 0.1) || top > highest + 0.01) {
+				continue;
+			}
+			if (!level.noBlockCollision(horse, box.expandTowards(0.0, top - box.minY + BANK_CLEARANCE + 0.05, 0.0))) {
+				return Double.NaN;
+			}
+			for (final double side : wide ? LAND_SIDE : STRAIGHT_ON) {
+				final double dx = fx * (face + 0.6) - fz * side;
+				final double dz = fz * (face + 0.6) + fx * side;
+				final AABB landing = box.move(dx, top - box.minY + 0.01, dz);
+				if (level.noBlockCollision(horse, landing) && support(level, context, landing, top) >= 0.3) {
+					bankYaw = (float) (Mth.atan2(-dx, dz) * Mth.RAD_TO_DEG);
+					return top;
+				}
+			}
 		}
-		if (!(top > box.minY + 0.1) || top > highest + 0.01) {
-			return Double.NaN;
-		}
-		final AABB landing = box.move(fx * (face + 0.6), top - box.minY + 0.01, fz * (face + 0.6));
-		if (!level.noBlockCollision(horse, landing) || !level.noBlockCollision(horse, box.expandTowards(0.0, top - box.minY + BANK_CLEARANCE + 0.05, 0.0))
-			|| support(level, context, landing, top) < 0.3) {
-			return Double.NaN;
-		}
-		return top;
+		return Double.NaN;
 	}
+
+	/** The heading the last bank found is climbed along, toward where it lands (degrees). */
+	static float bankYaw;
 
 	/** Share of the box's footprint over solid ground whose top is at {@code top}. */
 	private static double support(final Level level, final CollisionContext context, final AABB box, final double top) {

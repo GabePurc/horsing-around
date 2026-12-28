@@ -255,10 +255,13 @@ public abstract class AbstractHorseMixin extends Animal implements RideStateHold
 		final RideState s = this.horsingaround$ride();
 		final boolean managed = this.horsingaround$managed();
 		final boolean narrow = managed && this.getControllingPassenger() instanceof Player;
-		// Left in a gap only the narrowed box threads, widened it would be in the walls: it keeps that box until it is out.
-		final boolean kept = !narrow && managed && (s.narrow || s.keptNarrow) && !this.horsingaround$fitsWide();
-		if (narrow != s.narrow || kept != s.keptNarrow) {
+		// Pulling a cart, itself too wide for those gaps, it keeps its full width, so it walks over holes a block wide.
+		final boolean pulling = narrow && IcyCompat.pullsCart(this);
+		// Left (or hitched up) in a gap only the narrowed box threads, widened it would be in the walls: it keeps that box until it is out.
+		final boolean kept = managed && (!narrow || pulling) && s.boxNarrowed() && !this.horsingaround$fitsWide();
+		if (narrow != s.narrow || pulling != s.pullsWide || kept != s.keptNarrow) {
 			s.narrow = narrow;
+			s.pullsWide = pulling;
 			s.keptNarrow = kept;
 			this.refreshDimensions();
 		}
