@@ -74,10 +74,12 @@ public final class Awareness {
 
 	private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
 	/**
-	 * The horse being read: it walks on powder snow (Icy's Better Horses' horseshoes), so that's no hazard to it; it wears
-	 * Icy's Glidewing Harness, which glides it down any drop and lands it unhurt, so no drop is one it won't take.
+	 * The horse being read: it walks on powder snow (Icy's Better Horses' horseshoes), so that's no hazard to it; cobwebs
+	 * and berry bushes don't snag it (Icy's Percheron and Icelandic); it wears Icy's Glidewing Harness, which glides it down
+	 * any drop and lands it unhurt, so no drop is one it won't take.
 	 */
 	private static boolean snowFooting;
+	private static boolean unsnagged;
 	private static boolean gliding;
 	/** What the last probe found (CLEAR, WALL or DANGER), and the first jumpable gap it passed (MAX_VALUE if none). */
 	private static int kind;
@@ -143,6 +145,7 @@ public final class Awareness {
 		inMinY = Mth.floor(box.minY);
 		inMaxY = Mth.floor(box.maxY);
 		snowFooting = PowderSnowBlock.canEntityWalkOnPowderSnow(horse);
+		unsnagged = IcyCompat.unsnagged(horse);
 		gliding = IcyCompat.glides(horse);
 	}
 
@@ -177,6 +180,7 @@ public final class Awareness {
 			s.avoidTarget = 0.0F;
 			s.ledgeOnLine = false;
 			s.hurdleOnLine = false;
+			s.smashOnLine = false;
 			s.way = WAY_NONE;
 			s.wayPoints = 0;
 		} else if (--s.avoidReplan <= 0) {
@@ -204,6 +208,7 @@ public final class Awareness {
 		s.avoidTarget = 0.0F;
 		s.ledgeOnLine = false;
 		s.hurdleOnLine = false;
+		s.smashOnLine = false;
 		s.way = WAY_NONE;
 		s.wayPoints = 0;
 		s.lineOffset = 0.0F;
@@ -325,6 +330,14 @@ public final class Awareness {
 		final float blocked = probe(horse, horse.getX(), horse.getY(), horse.getZ(), targetYaw, horizon, fall, going ? side + PATH_MARGIN : side);
 		s.ledgeOnLine = false;
 		s.hurdleOnLine = false;
+		s.smashOnLine = false;
+		if (kind == WALL && s.smashes && s.speed * blocksPerUnit >= SMASH_SPEED && smashable(horse, targetYaw, blocked)) {
+			// Ridden straight at a wall it can smash (Icy's Brick Break): it gallops into it rather than going round.
+			s.smashOnLine = true;
+			s.way = WAY_NONE;
+			s.wayPoints = 0;
+			return 0.0F;
+		}
 		final float centreAt = kind == WALL && wallLedge && LEDGE_CLIMB ? centreMeetsLedge(horse, targetYaw, horizon, fall, blocked) : -1.0F;
 		if (kind == WALL && wallLedge && LEDGE_CLIMB && jumpableLedge(horse, targetYaw, centreAt >= 0.0F ? centreAt : blocked, centreAt >= 0.0F)) {
 			// Ridden straight at a ledge it can jump up: it jumps it rather than going round.
@@ -773,6 +786,38 @@ public final class Awareness {
 	}
 
 	/**
+	 * Whether what the line meets at {@code blocked} is a wall Icy's Brick Break smashes a way through: three blocks high of
+	 * what it breaks, met squarely enough that the hole (three wide) fits the horse, and room beyond. A tree is gone round.
+	 */
+	private static boolean smashable(final AbstractHorse horse, final float yaw, final float blocked) {
+		final Level level = horse.level();
+		final float rad = yaw * Mth.DEG_TO_RAD;
+		final double fx = -Mth.sin(rad);
+		final double fz = Mth.cos(rad);
+		final double ground = endGround;
+		for (float d = blocked; d <= blocked + 1.0F; d += STEP) {
+			final double x = horse.getX() + fx * d;
+			final double z = horse.getZ() + fz * d;
+			if (breaks(level, x, ground, z)) {
+				return breaks(level, x + fz, ground, z - fx) && breaks(level, x - fz, ground, z + fx)
+					&& column(level, x + fx, z + fz, ground, 1.0) == GROUND;
+			}
+		}
+		return false;
+	}
+
+	private static boolean breaks(final Level level, final double x, final double ground, final double z) {
+		final int y = Mth.floor(ground + 0.01);
+		for (int up = 0; up < 3; up++) {
+			final BlockState state = level.getBlockState(POS.set(Mth.floor(x), y + up, Mth.floor(z)));
+			if (!state.is(IcyCompat.BREAKABLE) || state.getCollisionShape(level, POS).isEmpty()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * How far along the rider's centre line itself meets the ledge the line (centre and flanks) met {@code blocked} along,
 	 * or -1 if only a flank does (met at a steep angle a flank gets there first, and the centre a little further on).
 	 * Leaves {@link #endGround} under the centre line just short of it.
@@ -840,6 +885,9 @@ public final class Awareness {
 		if (kind == CLEAR || !obstacles && kind == WALL) {
 			// (On a way planned round it, a wall where it is heading now is what it is turning away from; a drop or a
 			// hazard there it still slows for, to be sure.)
+			return limit;
+		}
+		if (kind == WALL && s.smashOnLine && Math.abs(Mth.wrapDegrees(yaw - s.riderYaw)) < LEDGE_LINE_ANGLE) {
 			return limit;
 		}
 		if (kind == WALL && wallLedge && s.ledgeOnLine && Math.abs(Mth.wrapDegrees(yaw - s.riderYaw)) < LEDGE_LINE_ANGLE) {
@@ -1223,7 +1271,8 @@ public final class Awareness {
 
 	/** {@link #isHazard} for the horse being read. */
 	private static boolean hazard(final BlockState state) {
-		return isHazard(state) && !(snowFooting && state.is(Blocks.POWDER_SNOW));
+		return isHazard(state) && !(snowFooting && state.is(Blocks.POWDER_SNOW))
+			&& !(unsnagged && (state.is(Blocks.COBWEB) || state.is(Blocks.SWEET_BERRY_BUSH)));
 	}
 
 	/** Blocks that hurt or trap a horse walking into or onto them (lava is checked as a fluid). */

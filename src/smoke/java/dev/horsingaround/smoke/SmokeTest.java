@@ -695,8 +695,8 @@ public final class SmokeTest {
 	/**
 	 * -Picy: Icy's cart behind the horse. Standing, the rider looks ahead, then back over a shoulder (the body stays
 	 * square on the bench). A trench is dug under one wheel and the cart leans over, its
-	 * rider with it, seen from behind. Then a gallop and a hard turn, from the side and from behind. (The rider's own
-	 * camera throughout: the game draws the player for no other.)
+	 * rider with it, seen from behind. Then a gallop, into a husk Icy's charge bashes, and a hard turn, from the side and
+	 * from behind. (The rider's own camera throughout: the game draws the player for no other.)
 	 */
 	private void icyCart(final Minecraft minecraft, final int t) {
 		final dev.horsingaround.ride.CartTrail.Lean cart = dev.horsingaround.ride.IcyCompat.cartLean(this.horse);
@@ -727,6 +727,12 @@ public final class SmokeTest {
 			minecraft.options.keyUp.setDown(true);
 		} else if (t == 124 || t == 128 || t == 132) {
 			this.tap(minecraft.options.keySprint, 1);
+		} else if (t == 165) {
+			this.job(Scene::husk);
+		} else if (t == 212) {
+			this.job(Scene::bashed);
+		} else if (t == 220 && !this.jobFinished()) {
+			throw new IllegalStateException("The husk was never looked at");
 		} else if (t >= 230 && t < 260) {
 			minecraft.player.setYRot(minecraft.player.getYRot() + 4.5F);
 			this.cartAngle = Math.max(this.cartAngle, Math.abs(Mth.wrapDegrees(cartYaw - ((net.minecraft.world.entity.LivingEntity) this.horse).yBodyRot)));
@@ -752,6 +758,10 @@ public final class SmokeTest {
 		}
 		// Rolling: how far Icy's wheel animation lifts the bed (none, behind a horse this mod rides), and whether the rider
 		// rides the motion of Icy's own model, measured as it is posed.
+		// The run-up and the bash with moves reaching the server unevenly, none one tick and two the next.
+		if (t >= 130 && t <= 210) {
+			this.server.execute(() -> Scene.hear(this.server, t % 2 == 0));
+		}
 		if (t >= 150 && t < 280) {
 			try {
 				this.cartBounce = Math.max(this.cartBounce, Math.abs((float) cart.getClass().getMethod("bedBounce").invoke(cart)));

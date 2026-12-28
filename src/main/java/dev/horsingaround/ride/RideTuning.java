@@ -210,6 +210,10 @@ public final class RideTuning {
 	static final float ENDURANCE_DRAIN_BONDED = 0.6F;
 	static final float ENDURANCE_REGEN = 1.3F;
 	static final float ENDURANCE_REGEN_BONDED = 1.5F;
+	/** Shire and Belgian, Icy's Brick Break: the pace it takes to smash a wall (blocks a tick, Icy's), and the rest after one,
+	 * from when its badge fades. */
+	static final float SMASH_SPEED = 0.3F;
+	static final int SMASH_REST = 560;
 
 	// ---- Stamina ----
 
