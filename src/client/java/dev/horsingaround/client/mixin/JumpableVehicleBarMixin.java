@@ -1,7 +1,11 @@
 package dev.horsingaround.client.mixin;
 
+//? if <1.21.2
+/*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;*/
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+//? if <1.21.2
+/*import dev.horsingaround.ride.LivestockCompat;*/
 import dev.horsingaround.ride.RideState;
 import dev.horsingaround.ride.RideStateHolder;
 //? if >=1.21.6
@@ -23,9 +27,15 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+//? if <1.21.2
+/*import org.spongepowered.asm.mixin.injection.At;*/
 
 
-/** The horse jump bar becomes the stamina bar, drawn with the vanilla jump bar sprites. */
+/**
+ * The horse jump bar becomes the stamina bar, drawn with the vanilla jump bar sprites. On Livestock Overhaul's horses the
+ * bars are as that mod has them (user, 2026-12-27): its own sprint bar shows the stamina (mixin/livestock/SprintMixin), and
+ * vanilla's jump bar stays empty, as jumps don't charge.
+ */
 //? if >=1.21.6 {
 @Mixin(JumpableVehicleBar.class)
 public abstract class JumpableVehicleBarMixin implements ContextualBar {
@@ -102,7 +112,7 @@ public abstract class JumpableVehicleBarMixin {
 	*///?} elif >=1.20.2 {
 	/*@WrapMethod(method = "renderJumpMeter")
 	private void horsingaround$staminaBar(final PlayerRideableJumping jumpable, final GuiGraphicsExtractor graphics, final int left, final Operation<Void> original) {
-		final RideState s = RideStateHolder.managedRide(this.minecraft.player.getVehicle());
+		final RideState s = this.minecraft.player.getVehicle() instanceof LivestockCompat.Mount ? null : RideStateHolder.managedRide(this.minecraft.player.getVehicle());
 		if (s == null) {
 			original.call(jumpable, graphics, left);
 			return;
@@ -124,7 +134,7 @@ public abstract class JumpableVehicleBarMixin {
 	*///?} else {
 	/*@WrapMethod(method = "renderJumpMeter")
 	private void horsingaround$staminaBar(final PlayerRideableJumping jumpable, final GuiGraphicsExtractor graphics, final int left, final Operation<Void> original) {
-		final RideState s = RideStateHolder.managedRide(this.minecraft.player.getVehicle());
+		final RideState s = this.minecraft.player.getVehicle() instanceof LivestockCompat.Mount ? null : RideStateHolder.managedRide(this.minecraft.player.getVehicle());
 		if (s == null) {
 			original.call(jumpable, graphics, left);
 			return;
@@ -145,6 +155,13 @@ public abstract class JumpableVehicleBarMixin {
 				graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
 			}
 		}
+	}
+	*///?}
+
+	//? if <1.21.2 {
+	/*@ModifyExpressionValue(method = "renderJumpMeter", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getJumpRidingScale()F"))
+	private float horsingaround$noCharge(final float charge) {
+		return RideStateHolder.managedRide(this.minecraft.player.getVehicle()) != null ? 0.0F : charge;
 	}
 	*///?}
 }

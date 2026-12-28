@@ -118,6 +118,11 @@ With [Icy's Better Horses](https://modrinth.com/mod/icys-better-horses), pick wh
 the settings' Compatibility tab (on a server, the server picks). Pick Horsing Around's and Icy's breeds ride this way, with all of Icy's
 features still working. Pick Icy's and Horsing Around leaves horses alone.
 
+With [DragN's Livestock Overhaul](https://modrinth.com/mod/dragns-livestock-overhaul) (Forge on Minecraft 1.20.1, NeoForge
+on 1.21.1), its horses, donkeys, mules and unicorns ride this way too, keeping their breeds, coats, tack, emotes, wagons and
+sprint bar, and hardier breeds gallop for longer. Its other animals keep Livestock's own riding, and the settings' Compatibility
+tab gives it back to the horses as well (on a server, the server picks).
+
 With [Realistic Horse Genetics](https://www.curseforge.com/minecraft/mc-mods/realistic-horse-genetics) (Forge, Minecraft
 1.20.1), its horses, donkeys and mules ride this way too, keeping their own look, and their hooves find the ground at
 whatever size their genes give them.
@@ -128,8 +133,8 @@ whatever size their genes give them.
 Automated test rides run alongside Sodium, Iris, Lithium, C2ME, FerriteCore, ImmediatelyFast, Entity Culling, More
 Culling, Not Enough Animations, Emotecraft, Better Combat, First-person Model, Real Camera, Shoulder Surfing Reloaded,
 Leawind's Third Person, Spatial GUI, Camera Overhaul, Freecam, Do a Barrel Roll, AppleSkin, Raised, Better Mount HUD, Jade, Xaero's
-Minimap, Horse Expert, Horseman, Bareback Horse Riding, Mounts Stay Still, Epic Fight, ewewukek's Musket Mod, Icy's Better Horses and
-Realistic Horse Genetics.
+Minimap, Horse Expert, Horseman, Bareback Horse Riding, Mounts Stay Still, Epic Fight, ewewukek's Musket Mod, Icy's Better Horses,
+Realistic Horse Genetics and DragN's Livestock Overhaul.
 
 </details>
 

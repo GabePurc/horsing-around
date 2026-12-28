@@ -9,21 +9,21 @@ developer.
 What counts, in order: the user's latest direction; what the game actually does (play it, test it, measure it); the docs.
 
 The docs record what the user asked for and why, not how it must be done. Intent ("the horse must never become an
-annoyance", "stay close to vanilla") is the target. Numbers, mechanisms, test targets and known limits are snapshots:
+annoyance", "stay close to vanilla") is the target. Numbers, mechanisms, test targets and limits are snapshots:
 the code is the truth, and a better way is welcome.
 
-- Something wrong (a bug, a bad feel, a fragile or slow approach, a test checking the wrong thing)? Fix it, even if a doc
+- Something wrong (a bug, a bad feel, a fragile or slow approach, a wrong test)? Fix it, even if a doc
   calls it intended, then correct the doc.
 - Innovate without asking. Ask first only if a change would reverse an explicit user decision (marked "user" in the
-  docs), noticeably change the feel, or widen scope (a new feature or system). Say what you'd change and why.
+  docs), noticeably change the feel, or widen scope (a new feature or system). Say what and why.
 
 ## Firm rules
 
-Everything else here is guidance; these hold because the user asked for them or because breaking them breaks players.
+The rest is guidance; these hold because the user asked for them or breaking them breaks players.
 
 - Nothing that changes how horses ride is a setting (user, 2026-10-08). Settings (`HorseConfig`) are comfort and
-  preference only: camera, first-person motion, sound volume. One exception (user, 2026-10-31): with Icy's Better Horses
-  installed, the server picks whose riding horses use (`ride/IcyCompat`).
+  preference only: camera, first-person motion, sound volume. Two exceptions (user, 2026-10-31, 2026-12-26): with Icy's Better
+  Horses or Livestock Overhaul, the server picks whose riding their horses use (`ride/IcyCompat`, `ride/LivestockCompat`).
 - Per-tick paths allocate nothing beyond what vanilla does, and do no work for horses nobody is riding.
 - Every version keeps building and passing its audit, on any machine: no machine-specific paths in the repo (a local JDK
   goes in `~/.gradle/gradle.properties`).

@@ -1464,7 +1464,7 @@ public final class RideController {
 	}
 
 	private static void spend(final RideState s, final float amount) {
-		s.stamina -= amount;
+		s.stamina -= amount * s.effort;
 		if (s.stamina <= 0.0F) {
 			s.stamina = 0.0F;
 			s.exhausted = true;

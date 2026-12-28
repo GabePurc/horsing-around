@@ -18,12 +18,21 @@ public final class ServerRules {
 	public static String mismatchedVersion;
 	/** The server has Icy's Better Horses and rides horses with it rather than with this mod (see IcyCompat). */
 	public static boolean icyRides;
+	/** Livestock Overhaul's horses use its own riding here (see LivestockCompat): until told not to, as an older server never does. */
+	public static boolean livestockRides = true;
+	/** How long Livestock Overhaul's horses sprint on the server, by its setting (ticks, before what a breed adds); 0 if it didn't say. */
+	public static int livestockSprint;
 
 	private ServerRules() {
 	}
 
 	public static void accept(final StylePayload style) {
-		icyRides = style.icyRides();
+		if (style.aboutLivestock()) {
+			livestockRides = style.livestockRides();
+			livestockSprint = style.sprintSeconds() * 20;
+		} else {
+			icyRides = style.icyRides();
+		}
 		Mounts.invalidate();
 	}
 
@@ -39,6 +48,8 @@ public final class ServerRules {
 		rideThroughLeaves = false;
 		mismatchedVersion = null;
 		icyRides = false;
+		livestockRides = true;
+		livestockSprint = 0;
 		Mounts.invalidate();
 	}
 }

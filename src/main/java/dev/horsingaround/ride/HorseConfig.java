@@ -55,9 +55,17 @@ public final class HorseConfig {
 		HORSING_AROUND, ICYS
 	}
 
+	/** Whose riding Livestock Overhaul's horses use when it is installed too (see {@link LivestockCompat}). */
+	public enum LivestockRidingStyle {
+		HORSING_AROUND, LIVESTOCK
+	}
+
 	// Riding style with Icy's Better Horses: the server's choice (user decision, 2026-10-31), read where the world runs,
-	// so the host's in singleplayer and on LAN, and this file on a dedicated server. The one setting that changes riding.
+	// so the host's in singleplayer and on LAN, and this file on a dedicated server. With the next, the only settings that
+	// change riding.
 	public RidingStyle ridingStyle = RidingStyle.HORSING_AROUND;
+	// The same with Livestock Overhaul, for its own horses (user decision, 2026-12-26).
+	public LivestockRidingStyle livestockRidingStyle = LivestockRidingStyle.HORSING_AROUND;
 	// Camera.
 	public boolean thirdPersonOnMount = true;
 	public Shoulder shoulder = Shoulder.RIGHT;
@@ -135,11 +143,13 @@ public final class HorseConfig {
 		}
 	}
 
-	/** Every comfort setting back to its default; the riding style is the world's, so it stays. */
+	/** Every comfort setting back to its default; the riding styles are the world's, so they stay. */
 	public static void reset() {
 		final RidingStyle style = instance.ridingStyle;
+		final LivestockRidingStyle livestock = instance.livestockRidingStyle;
 		instance = new HorseConfig();
 		instance.ridingStyle = style;
+		instance.livestockRidingStyle = livestock;
 		apply();
 	}
 
@@ -170,6 +180,10 @@ public final class HorseConfig {
 			// (Written by hand, on a server: what's on it should hear this one didn't take.)
 			LOGGER.warn("ridingStyle in {} isn't one of {}; using {}", FILE, Arrays.toString(RidingStyle.values()), DEFAULTS.ridingStyle);
 			c.ridingStyle = DEFAULTS.ridingStyle;
+		}
+		if (c.livestockRidingStyle == null) {
+			LOGGER.warn("livestockRidingStyle in {} isn't one of {}; using {}", FILE, Arrays.toString(LivestockRidingStyle.values()), DEFAULTS.livestockRidingStyle);
+			c.livestockRidingStyle = DEFAULTS.livestockRidingStyle;
 		}
 		AUTO_THIRD_PERSON = c.thirdPersonOnMount;
 		CAMERA_DISTANCE_SCALE = c.cameraDistance;

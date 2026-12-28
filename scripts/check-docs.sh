@@ -5,7 +5,7 @@ set -u
 cd "$(dirname "$0")/.." || exit 2
 
 # Budgets in KB. Over budget: cut something first. Raise one only when what's there is all worth its cost.
-budgets="AGENTS.md:5.5 docs/design.md:12 docs/design-log.md:14 docs/plan.md:4 docs/testing.md:9 docs/porting.md:9.5 docs/releasing.md:2"
+budgets="AGENTS.md:5.5 docs/design.md:12.5 docs/design-log.md:14 docs/plan.md:4 docs/testing.md:9 docs/porting.md:9.5 docs/releasing.md:2"
 # Not budgeted: player-facing, and not read for development.
 public="README.md CHANGELOG.md"
 

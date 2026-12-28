@@ -36,6 +36,10 @@ public abstract class HorseGeneticModelMixin {
 	@Unique
 	private static final float VANILLA_SCALE = 1.1F;
 
+
+	@Shadow(remap = false)
+	@Final
+	private ModelPart body;
 	@Shadow(remap = false)
 	@Final
 	private ModelPart neck;
@@ -56,6 +60,18 @@ public abstract class HorseGeneticModelMixin {
 	private ModelPart backRightThigh;
 	@Shadow(remap = false)
 	@Final
+	private ModelPart frontLeftShin;
+	@Shadow(remap = false)
+	@Final
+	private ModelPart frontRightShin;
+	@Shadow(remap = false)
+	@Final
+	private ModelPart backLeftShin;
+	@Shadow(remap = false)
+	@Final
+	private ModelPart backRightShin;
+	@Shadow(remap = false)
+	@Final
 	private ModelPart tailBase;
 	@Shadow(remap = false)
 	@Final
@@ -69,6 +85,10 @@ public abstract class HorseGeneticModelMixin {
 		this.frontRightLeg.resetPose();
 		this.backLeftThigh.resetPose();
 		this.backRightThigh.resetPose();
+		horsingaround$unslide(this.frontLeftShin);
+		horsingaround$unslide(this.frontRightShin);
+		horsingaround$unslide(this.backLeftShin);
+		horsingaround$unslide(this.backRightShin);
 		this.neck.zRot = this.neck.getInitialPose().zRot();
 		this.head.zRot = this.head.getInitialPose().zRot();
 	}
@@ -97,8 +117,32 @@ public abstract class HorseGeneticModelMixin {
 		// (The head is beside the neck, not on it, posed as the neck is: it gets the same.)
 		HorseModelPose.neck(this.neck, pose);
 		HorseModelPose.neck(this.head, pose);
+		// (Its thighs reach nearly to the top of the back: drawn up over a step, they stop under it, and the shins slide up into them.)
+		final float back = Legs.back(this.body);
+		final float frontLeft = Math.max(Legs.out(this.frontLeftLeg, this.body, back), -Legs.UNDER_BACK);
+		final float frontRight = Math.max(Legs.out(this.frontRightLeg, this.body, back), -Legs.UNDER_BACK);
+		final float backLeft = Math.max(Legs.out(this.backLeftThigh, this.body, back), -Legs.UNDER_BACK);
+		final float backRight = Math.max(Legs.out(this.backRightThigh, this.body, back), -Legs.UNDER_BACK);
 		HorseModelPose.legs(pose, this.frontLeftLeg, this.frontRightLeg, this.backLeftThigh, this.backRightThigh, LegacyRenderState.horseRoot(false));
+		horsingaround$under(this.frontLeftLeg, this.frontLeftShin, back, frontLeft);
+		horsingaround$under(this.frontRightLeg, this.frontRightShin, back, frontRight);
+		horsingaround$under(this.backLeftThigh, this.backLeftShin, back, backLeft);
+		horsingaround$under(this.backRightThigh, this.backRightShin, back, backRight);
 		HorseModelPose.tail(this.tailBase, pose);
 		HorseModelPose.tail(this.tailThin, pose);
+	}
+
+	@Unique
+	private static void horsingaround$unslide(final ModelPart shin) {
+		shin.y = shin.getInitialPose().y();
+		shin.z = shin.getInitialPose().z();
+	}
+
+	@Unique
+	private void horsingaround$under(final ModelPart thigh, final ModelPart shin, final float back, final float most) {
+		final float more = Legs.out(thigh, this.body, back) - most;
+		if (more > 0.0F) {
+			Legs.slide(thigh, shin, this.body, more);
+		}
 	}
 }

@@ -367,6 +367,8 @@ public final class RideTuning {
 	static final float FALL_HURT_ALLOWANCE = 4.0F;
 	/** The rider takes the fall too (at full damage from 3 blocks), so any fall that hurts the horse costs them more. */
 	static final float RIDER_FALL_HURT_ALLOWANCE = 6.0F;
+	/** The drop taken by a horse no fall hurts, nor its rider (Livestock Overhaul's unicorns), blocks: as far as it looks for the bottom. */
+	static final double UNHURT_FALL = 24.0;
 	static final float CONFIDENT_HEALTH = 0.8F;
 	static final float CAUTIOUS_HEALTH = 0.4F;
 	/**

@@ -12,8 +12,9 @@ import net.minecraft.world.entity.animal.equine.AbstractHorse;
  * mid-ride for them, which this mod's riding can't take (it sets its gaits from that speed; see mixin/icy), so they are
  * done here instead on the ride's own acceleration, gallop and stamina: the Quarter Horse's burst from a standstill, the
  * Thoroughbred's top end, the Arabian's endurance. They grow with Icy's bond tiers and follow Icy's switch for each.
- * Every other horse rides with all of them neutral. The Shire's and the Belgian's Brick Break is Icy's own; here the horse
- * only learns when to gallop into a wall rather than brake for it. Simulated with the rest of the ride, on the rider's client.
+ * The Shire's and the Belgian's Brick Break is Icy's own; here the horse only learns when to gallop into a wall rather than
+ * brake for it. Livestock Overhaul's horses gallop for as long as its own riding lets them sprint, by its setting and their
+ * breed. Every other horse rides with all of them neutral. Simulated with the rest of the ride, on the rider's client.
  */
 public final class BreedTraits {
 	static final int NONE = 0;
@@ -22,6 +23,8 @@ public final class BreedTraits {
 	static final int ARABIAN = 3;
 	static final int SHIRE = 4;
 	static final int BELGIAN = 5;
+	/** One of Livestock Overhaul's: only its endurance. */
+	static final int LIVESTOCK = 6;
 	/** Not worked out yet for this ride state. */
 	static final int UNKNOWN = -1;
 	/** Ride speed (a share of the horse's own) above which it counts as moving off. */
@@ -34,6 +37,10 @@ public final class BreedTraits {
 	static void tick(final AbstractHorse horse, final RideState s) {
 		if (s.trait == UNKNOWN) {
 			s.trait = of(horse);
+		}
+		if (s.trait == LIVESTOCK) {
+			s.effort = 1.0F / (STAMINA_DRAIN_GALLOP * ((LivestockCompat.Mount) horse).horsingaround$sprintTime());
+			return;
 		}
 		if (s.trait == NONE) {
 			return;
@@ -54,6 +61,9 @@ public final class BreedTraits {
 	}
 
 	private static int of(final AbstractHorse horse) {
+		if (horse instanceof LivestockCompat.Mount) {
+			return LIVESTOCK;
+		}
 		if (!IcyCompat.LOADED) {
 			return NONE;
 		}

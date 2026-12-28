@@ -1,0 +1,10 @@
+{
+	"required": false,
+	"package": "dev.horsingaround.client.mixin.livestock",
+	"plugin": "dev.horsingaround.LivestockMixinPlugin",
+	"compatibilityLevel": "JAVA_${mixinJava}",
+	"mixins": [],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}

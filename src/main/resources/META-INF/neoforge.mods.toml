@@ -27,6 +27,12 @@ config = "horsingaround.icy.mixins.json"
 [[mixins]]
 config = "horsingaround.icy.client.mixins.json"
 
+[[mixins]]
+config = "horsingaround.livestock.mixins.json"
+
+[[mixins]]
+config = "horsingaround.livestock.client.mixins.json"
+
 [[dependencies.horsingaround]]
 modId = "neoforge"
 type = "required"

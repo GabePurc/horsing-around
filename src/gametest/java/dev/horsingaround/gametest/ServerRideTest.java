@@ -5,6 +5,7 @@ import dev.horsingaround.client.cosmetic.Supporters;
 import dev.horsingaround.Platform;
 import dev.horsingaround.ride.HorseConfig;
 import dev.horsingaround.ride.IcyCompat;
+import dev.horsingaround.ride.LivestockCompat;
 import dev.horsingaround.net.ServerRules;
 import dev.horsingaround.ride.RideStateHolder;
 import dev.horsingaround.ride.RideTuning;
@@ -55,7 +56,7 @@ public final class ServerRideTest implements ClientGameTest {
 		}
 		TestPacks.enable(ctx);
 		boolean completed = false;
-		// (Nothing reads it again in this game: only a dedicated server with Icy's Better Horses has a reason to write it now.)
+		// (Nothing reads it again in this game: only a dedicated server with Icy's Better Horses or Livestock Overhaul has a reason to write it now.)
 		final Path settings = Platform.configDir().resolve("horsingaround.json");
 		try {
 			Files.deleteIfExists(settings);
@@ -64,7 +65,7 @@ public final class ServerRideTest implements ClientGameTest {
 		}
 		try (LogWatch watch = LogWatch.begin(); TestDedicatedServerContext server = ctx.worldBuilder().createServer()) {
 			server.runCommand("time set noon");
-			check("a dedicated server writes the settings file its riding style goes in, with Icy's Better Horses installed", Files.exists(settings) == IcyCompat.LOADED);
+			check("a dedicated server writes the settings file its riding style goes in, with a mod installed whose riding it can pick", Files.exists(settings) == (IcyCompat.LOADED || LivestockCompat.LOADED));
 			server.runCommand(Versions.rule("spawn_mobs") + " false");
 			server.runCommand("difficulty peaceful");
 
@@ -133,7 +134,7 @@ public final class ServerRideTest implements ClientGameTest {
 			return horse == null ? 0.0 : (double) horse.getBbWidth();
 		});
 		// The server narrows a player-ridden horse's box either way: only more permissive than a vanilla client's.
-		check("server's box for the ridden horse (width, blocks)", serverWidth, 0.85, 0.95);
+		check("server's box for the ridden horse (width, blocks)", serverWidth, TestHorse.NARROW - 0.05, TestHorse.NARROW + 0.05);
 		gallop(ctx, input, modded);
 		if (modded) {
 			check("gallops", ctx.computeOnClient(mc -> ((RideStateHolder) mc.player.getVehicle()).horsingaround$ride().gait) == RideTuning.GALLOP);
@@ -291,7 +292,9 @@ public final class ServerRideTest implements ClientGameTest {
 		corrections.forEach(line -> log("    %s", line));
 		check(what + ": the server accepted every move (corrections)", corrections.size(), 0, 0);
 		// (The watch starts afresh for each lane, so the run's closing check sees only the last one: the rest is checked here.)
-		final List<String> problems = watch.matching("horsingaround", "Exception");
+		final List<String> problems = new ArrayList<>(watch.matching("horsingaround", "Exception"));
+		// (Livestock Overhaul has recipes and loot for mods that aren't there, and its guide book names an item it doesn't have.)
+		problems.removeIf(line -> LivestockCompat.LOADED && (line.contains("JsonSyntaxException") || line.contains("Unknown item 'dragnlivestock:")));
 		problems.forEach(line -> log("    %s", line));
 		check(what + ": no exceptions or mod warnings", problems.isEmpty());
 		watch.clear();

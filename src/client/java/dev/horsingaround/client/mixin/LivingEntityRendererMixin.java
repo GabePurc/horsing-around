@@ -12,7 +12,6 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 //?} else {
 /*import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.world.phys.Vec3;
 *///?}
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -170,24 +169,10 @@ public abstract class LivingEntityRendererMixin {
 		final RideState ride = state == null ? null : ((RidePoseState) state).horsingaround$rideState();
 		// (Not from a shader pack's shadow pass: its pose stack has the sun's view in it.)
 		if (ride != null && !ShaderShadows.drawing()) {
-			//? if <1.20.5 {
-			/*// (Before 1.20.5 the stack starts with the camera's turn, which the world frame the legs work in mustn't have.)
-			final net.minecraft.client.Camera view = Minecraft.getInstance().gameRenderer.getMainCamera();
-			ride.drawnPose.rotationY((-view.getYRot() - 180.0F) * net.minecraft.util.Mth.DEG_TO_RAD).rotateX(-view.getXRot() * net.minecraft.util.Mth.DEG_TO_RAD)
-				.mul(poseStack.last().pose());
-			*///?} else
-			ride.drawnPose.set(poseStack.last().pose());
 			//? if >=1.21.9 {
-			ride.drawnCameraX = camera.pos.x;
-			ride.drawnCameraY = camera.pos.y;
-			ride.drawnCameraZ = camera.pos.z;
-			//?} else {
-			/*final Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-			ride.drawnCameraX = camera.x;
-			ride.drawnCameraY = camera.y;
-			ride.drawnCameraZ = camera.z;
-			*///?}
-			ride.drawnPoseSet = true;
+			RidePoser.drawnAt(ride, poseStack, camera.pos);
+			//?} else
+			/*RidePoser.drawnAt(ride, poseStack, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());*/
 		}
 	}
 }

@@ -13,8 +13,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -56,6 +58,7 @@ public final class GeneticsTest implements ClientGameTest {
 		if (!System.getProperty("horsingaround.tests", "").contains("genetics")) {
 			return;
 		}
+		natural(ctx);
 		boolean completed = false;
 		try (LogWatch watch = LogWatch.begin();
 			TestSingleplayerContext world = ctx.worldBuilder()
@@ -78,6 +81,9 @@ public final class GeneticsTest implements ClientGameTest {
 			mobRider(ctx, world);
 			breeding(ctx, input, world);
 			saved(ctx, input, world);
+			wild(ctx, input, world);
+			hills(ctx, input, world);
+			rest(ctx, world);
 
 			section("Log");
 			final List<String> problems = watch.matching("horsingaround", "horse_colors", "sekelsta", "Exception", "moved wrongly", "moved too quickly", "was expected to be controlling");
@@ -325,6 +331,237 @@ public final class GeneticsTest implements ClientGameTest {
 		check("the rider is still on her", ctx.computeOnClient(mc -> mc.player.getVehicle() != null));
 		shot(ctx, world, "foal");
 		dismount(ctx, input);
+	}
+
+	/** What needs no rider: a foal with lethal white, its potion brewed, its eggs, and the horses of a village's pens. */
+	private void rest(final ClientGameTestContext ctx, final TestSingleplayerContext world) {
+		final TestServerContext server = world.getServer();
+		section("Lethal white");
+		server.runCommand("kill @e[type=!player]");
+		final int x = summon(ctx, world, "horse_felinoid", horse -> {
+			horse.getGenome().setAllele(Gene.frame, 0, 1);
+			horse.getGenome().setAllele(Gene.frame, 1, 1);
+		});
+		ctx.waitTicks(400);
+		check("it doesn't live", !server.computeOnServer(s -> {
+			for (final Entity e : s.overworld().getAllEntities()) {
+				if (e.entityTags().contains("genetic_" + x) && e.isAlive()) {
+					return true;
+				}
+			}
+			return false;
+		}));
+
+		section("Brewing, eggs, village pens");
+		check("its infertility potion brews", server.computeOnServer(s -> {
+			for (final net.minecraft.world.item.alchemy.Potion potion : BuiltInRegistries.POTION) {
+				final ItemStack bottle = net.minecraft.world.item.alchemy.PotionUtils.setPotion(new ItemStack(item("minecraft:potion")), potion);
+				for (final net.minecraft.world.item.Item with : BuiltInRegistries.ITEM) {
+					final ItemStack made = net.minecraftforge.common.brewing.BrewingRecipeRegistry.getOutput(bottle, new ItemStack(with));
+					if (!made.isEmpty() && BuiltInRegistries.ITEM.getKey(made.getItem()).toString().equals(MOD + "infertility_potion")) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}));
+		for (final net.minecraft.world.item.Item egg : BuiltInRegistries.ITEM) {
+			final String id = BuiltInRegistries.ITEM.getKey(egg).toString();
+			if (id.startsWith(MOD) && egg instanceof net.minecraft.world.item.SpawnEggItem) {
+				server.runCommand("kill @e[type=!player]");
+				server.runOnServer(s -> {
+					final ServerPlayer player = s.getPlayerList().getPlayers().get(0);
+					final net.minecraft.core.BlockPos ground = new net.minecraft.core.BlockPos(x, GROUND - 1, 0);
+					player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(egg));
+					player.getMainHandItem().useOn(new net.minecraft.world.item.context.UseOnContext(player, InteractionHand.MAIN_HAND,
+						new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(ground), net.minecraft.core.Direction.UP, ground, false)));
+				});
+				ctx.waitTicks(10);
+				check(id + " brings " + horses(server), horses(server).startsWith(MOD));
+			}
+		}
+		for (int i = 1; i <= 5; i++) {
+			server.runCommand("kill @e[type=!player]");
+			server.runCommand(String.format(Locale.ROOT, "place template minecraft:village/common/animals/horses_%d %d %d 0", i, x, GROUND));
+			ctx.waitTicks(10);
+			final String there = horses(server);
+			check("village pen " + i + " has " + there, there.contains(MOD) && !there.contains("minecraft:"));
+		}
+		server.runCommand("kill @e[type=!player]");
+	}
+
+	private static String horses(final TestServerContext server) {
+		return server.computeOnServer(s -> {
+			final StringBuilder types = new StringBuilder();
+			for (final Entity e : s.overworld().getAllEntities()) {
+				types.append(e instanceof net.minecraft.world.entity.animal.horse.AbstractHorse ? BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()) + " " : "");
+			}
+			return types.toString();
+		});
+	}
+
+	/** Its horses live in a new world, in place of vanilla's (Livestock beside it puts its own there). */
+	private void natural(final ClientGameTestContext ctx) {
+		section("A natural world");
+		HorseConfig.SPAWN.convertVanillaHorses.set(false);
+		HorseConfig.SPAWN.convertVanillaDonkeys.set(false);
+		try (TestSingleplayerContext world = ctx.worldBuilder().setUseConsistentSettings(false).adjustSettings(settings -> {
+			settings.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE);
+			settings.setSeed("201");
+		}).create()) {
+			final TestServerContext server = world.getServer();
+			final StringBuilder all = new StringBuilder();
+			for (final String biome : new String[] {"plains", "savanna", "sunflower_plains"}) {
+				for (int far = 0; far < 3; far++) {
+					final int way = far;
+					server.runOnServer(s -> {
+						final var from = s.getPlayerList().getPlayers().get(0).blockPosition().offset(way * 600, 0, way * 600);
+						final var found = s.overworld().findClosestBiome3d(b -> b.unwrapKey().isPresent() && b.unwrapKey().get().toString().endsWith("minecraft:" + biome + "]"), from, 6400, 32, 64);
+						if (found != null) {
+							s.getPlayerList().getPlayers().get(0).teleportTo(found.getFirst().getX(), 140.0, found.getFirst().getZ());
+						}
+					});
+					ctx.waitTicks(100);
+					world.getConnection().waitForChunksRender();
+					all.append(horses(server));
+				}
+			}
+			log("  %s", all);
+			check("no vanilla horse or donkey lives there", !all.toString().contains("minecraft:"));
+			check("its own do, or Livestock's", all.toString().contains(MOD) || all.toString().contains("dragnlivestock:"));
+		}
+	}
+
+	/** What its horses do by themselves, by its settings: thrown by a monster, a rival driven off, vanilla's horses turned into its own, a foal grown, wild ones breeding. */
+	private void wild(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Spooked by a monster");
+		final TestServerContext server = world.getServer();
+		HorseConfig.COMMON.spookyHorses.set(true);
+		final int spooked = mount(ctx, world, "horse_felinoid", horse -> grow(horse, h -> !h.getGenome().isMiniature()));
+		check("this mod rides it", managed(ctx));
+		server.runCommand(String.format(Locale.ROOT, "summon minecraft:husk %d.5 %d -4.5 {NoAI:1b,Tags:[\"scare\"]}", spooked, GROUND));
+		boolean thrown = false;
+		for (int i = 0; i < 100 && !thrown; i++) {
+			ctx.waitTick();
+			thrown = ctx.computeOnClient(mc -> mc.player.getVehicle() == null);
+		}
+		check("it throws its rider", thrown);
+		server.runCommand("kill @e[tag=scare]");
+		HorseConfig.COMMON.spookyHorses.set(false);
+		if (!thrown) {
+			dismount(ctx, input);
+		}
+
+		section("Rival stallions");
+		final int x = summon(ctx, world, "horse_felinoid", horse -> {
+			grow(horse, h -> !h.getGenome().isMiniature());
+			horse.setMale(true);
+			horse.setFertile(true);
+			horse.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40.0);
+		});
+		server.runCommand(String.format(Locale.ROOT, "summon %shorse_felinoid %d.5 %d 2.5 {gender:0b,NoAI:1b,Tags:[\"mare\"]}", MOD, x + 2, GROUND));
+		server.runCommand(String.format(Locale.ROOT, "summon %shorse_felinoid %d.5 %d 5.5 {gender:1b,Tags:[\"rival\"]}", MOD, x + 4, GROUND));
+		server.runOnServer(s -> {
+			find(s, x).tickCount += 1000;
+			grow(genetic(named(s, "mare")), h -> !h.getGenome().isMiniature());
+			genetic(named(s, "mare")).setFertile(true);
+			grow(genetic(named(s, "rival")), h -> !h.getGenome().isMiniature());
+			genetic(named(s, "rival")).setFertile(true);
+			genetic(named(s, "rival")).getAttribute(Attributes.MAX_HEALTH).setBaseValue(15.0);
+			named(s, "rival").tickCount += 1000;
+		});
+		double furthest = 0.0;
+		for (int i = 0; i < 40; i++) {
+			ctx.waitTicks(10);
+			furthest = Math.max(furthest, server.computeOnServer(s -> (double) named(s, "rival").distanceTo(named(s, "mare"))));
+		}
+		check("the stronger drives the other from the mare (blocks)", furthest, 10.0, 200.0);
+		server.runCommand("kill @e[type=!player]");
+
+		section("Vanilla's horses into its own");
+		HorseConfig.SPAWN.convertVanillaHorses.set(true);
+		HorseConfig.SPAWN.convertVanillaDonkeys.set(true);
+		HorseConfig.SPAWN.convertVanillaMules.set(true);
+		for (final String type : new String[] {"horse", "donkey", "mule"}) {
+			server.runCommand(String.format(Locale.ROOT, "summon minecraft:%s %d.5 %d 0.5 {Tame:1b,%s}", type, x, GROUND, Versions.saddle()));
+			ctx.waitTicks(10);
+			final String now = server.computeOnServer(s -> {
+				final StringBuilder types = new StringBuilder();
+				for (final Entity e : s.overworld().getAllEntities()) {
+					types.append(e instanceof net.minecraft.world.entity.animal.horse.AbstractHorse h ? BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()) + (h.isTamed() ? " tame" : "") : "");
+				}
+				return types.toString();
+			});
+			check("vanilla's " + type + " is now " + now, now.startsWith(MOD) && now.endsWith(" tame"));
+			server.runCommand("kill @e[type=!player]");
+			ctx.waitTicks(3);
+		}
+		HorseConfig.SPAWN.convertVanillaHorses.set(false);
+		HorseConfig.SPAWN.convertVanillaDonkeys.set(false);
+		HorseConfig.SPAWN.convertVanillaMules.set(false);
+
+		section("A foal grown");
+		final int foal = summon(ctx, world, "horse_felinoid", horse -> {
+			grow(horse, h -> !h.getGenome().isMiniature());
+			horse.setAge(-60);
+		});
+		check("a foal to start with", server.computeOnServer(s -> find(s, foal).isBaby()));
+		ctx.waitTicks(80);
+		check("grown", server.computeOnServer(s -> !find(s, foal).isBaby()));
+		server.runCommand("ride @p mount @e[tag=genetic_" + foal + ",limit=1]");
+		ctx.waitTicks(10);
+		check("ridden this mod's way", managed(ctx));
+		dismount(ctx, input);
+		server.runCommand("kill @e[type=!player]");
+
+		section("Wild ones breeding by themselves");
+		HorseConfig.BREEDING.autobreeding.set(true);
+		server.runCommand(String.format(Locale.ROOT, "summon %shorse_felinoid %d.5 %d 0.5 {gender:0b,Tags:[\"mare\"]}", MOD, foal, GROUND));
+		server.runCommand(String.format(Locale.ROOT, "summon %shorse_felinoid %d.5 %d 3.5 {gender:1b,Tags:[\"rival\"]}", MOD, foal, GROUND));
+		server.runOnServer(s -> {
+			for (final String one : new String[] {"mare", "rival"}) {
+				grow(genetic(named(s, one)), h -> !h.getGenome().isMiniature());
+				genetic(named(s, one)).setFertile(true);
+			}
+		});
+		boolean bred = false;
+		for (int i = 0; i < 400 && !bred; i++) {
+			bred = server.computeOnServer(s -> {
+				final AbstractHorseGenetic she = genetic(named(s, "mare"));
+				// (It asks once in 800 ticks, and then one time in twenty.)
+				she.tickCount = she.tickCount / 800 * 800 + 799;
+				return she.isInLove() || she.isPregnant();
+			});
+			ctx.waitTick();
+		}
+		check("a mare and a stallion find each other", bred);
+		HorseConfig.BREEDING.autobreeding.set(false);
+		server.runCommand("kill @e[type=!player]");
+	}
+
+	private static Entity named(final net.minecraft.server.MinecraftServer server, final String tag) {
+		for (final Entity e : server.overworld().getAllEntities()) {
+			if (e.entityTags().contains(tag)) {
+				return e;
+			}
+		}
+		throw new IllegalStateException("No " + tag);
+	}
+
+	/** Trotted and galloped over a hill of blocks and one of stairs: no leg out through the back. */
+	private void hills(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Hills");
+		final Map<String, Consumer<AbstractHorseGenetic>> kinds = new LinkedHashMap<>();
+		kinds.put("large", horse -> grow(horse, h -> h.getGenome().isLarge()));
+		kinds.put("small", horse -> grow(horse, h -> !h.getGenome().isLarge() && !h.getGenome().isMiniature()));
+		kinds.put("donkey", horse -> { });
+		kinds.forEach((name, make) -> {
+			for (final int gait : new int[] {RideTuning.TROT, RideTuning.GALLOP}) {
+				mount(ctx, world, name.equals("donkey") ? "donkey" : "horse_felinoid", make);
+				HillRide.over(ctx, world, gait, "genetics_hill_" + name, this::check);
+				dismount(ctx, input);
+			}
+		});
 	}
 
 	/** Ridden, saved and loaded again, the horse has the genes, sex, tack and stats it had. */

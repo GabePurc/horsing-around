@@ -13,6 +13,7 @@ import dev.horsingaround.client.cosmetic.Supporters;
 import dev.horsingaround.net.RulesPayload;
 import dev.horsingaround.net.ServerRules;
 import dev.horsingaround.ride.HorseConfig;
+import dev.horsingaround.ride.RideStateHolder;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 import net.minecraft.client.Minecraft;
@@ -78,6 +79,12 @@ public final class HorsingAroundClient {
 		}
 		SteeringOverlay.tick(minecraft);
 		ServerNotice.tick(minecraft);
+	}
+
+	/** Whether the player is on a horse this mod rides. */
+	public static boolean riding() {
+		final Minecraft minecraft = Minecraft.getInstance();
+		return minecraft.player != null && RideStateHolder.managedRide(minecraft.player.getVehicle()) != null;
 	}
 
 	/**

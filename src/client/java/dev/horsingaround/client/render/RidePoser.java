@@ -2,6 +2,7 @@ package dev.horsingaround.client.render;
 
 import static dev.horsingaround.ride.RideTuning.*;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.horsingaround.client.RideCamera;
 import dev.horsingaround.ride.CartTrail;
 import dev.horsingaround.ride.IcyCompat;
@@ -82,6 +83,23 @@ public final class RidePoser {
 		final boolean isHorse = entity instanceof RideStateHolder;
 		final Object ridden = isHorse ? entity : entity.getVehicle();
 		return ridden instanceof RideStateHolder holder && holder.horsingaround$managed() && (isHorse || !IcyCompat.pullsCart((Entity) ridden)) ? holder : null;
+	}
+
+	/**
+	 * Notes where a ridden horse's model is drawn this frame ({@code poseStack} is its root's parent frame), so its legs can
+	 * find the ground under each hoof (see GroundLegs).
+	 */
+	public static void drawnAt(final RideState ride, final PoseStack poseStack, final Vec3 camera) {
+		//? if <1.20.5 {
+		/*// (Before 1.20.5 the stack starts with the camera's turn, which the world frame the legs work in mustn't have.)
+		final net.minecraft.client.Camera view = Minecraft.getInstance().gameRenderer.getMainCamera();
+		ride.drawnPose.rotationY((-view.getYRot() - 180.0F) * Mth.DEG_TO_RAD).rotateX(-view.getXRot() * Mth.DEG_TO_RAD).mul(poseStack.last().pose());
+		*///?} else
+		ride.drawnPose.set(poseStack.last().pose());
+		ride.drawnCameraX = camera.x;
+		ride.drawnCameraY = camera.y;
+		ride.drawnCameraZ = camera.z;
+		ride.drawnPoseSet = true;
 	}
 
 	//? if <1.21.2 {

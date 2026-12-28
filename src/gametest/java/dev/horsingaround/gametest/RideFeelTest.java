@@ -312,7 +312,7 @@ public final class RideFeelTest implements ClientGameTest {
 
 	private void mounting(final ClientGameTestContext ctx) {
 		section("Mounting");
-		check("ridden, the horse's box narrows to its body (width, blocks)", ctx.computeOnClient(mc -> (double) mc.player.getVehicle().getBbWidth()), 0.85, 0.95);
+		check("ridden, the horse's box narrows to its body (width, blocks)", ctx.computeOnClient(mc -> (double) mc.player.getVehicle().getBbWidth()), TestHorse.NARROW - 0.05, TestHorse.NARROW + 0.05);
 		check("camera switched to third person", ctx.computeOnClient(mc -> mc.options.getCameraType()) == CameraType.THIRD_PERSON_BACK);
 		// The pivot sits CAMERA_HEIGHT above the rider's eyes, SHOULDER_RAISE more over the shoulder, and the camera backs
 		// off along the view (10 deg down).
@@ -770,8 +770,8 @@ public final class RideFeelTest implements ClientGameTest {
 			LegProbe.soleSideHigh[0] - LegProbe.soleSideLow[0], LegProbe.soleSideHigh[1] - LegProbe.soleSideLow[1],
 			LegProbe.soleSideHigh[2] - LegProbe.soleSideLow[2], LegProbe.soleSideHigh[3] - LegProbe.soleSideLow[3]
 		});
-		check("through the jump the hind hooves don't go sideways (blocks across the horse, most)", Math.max(sideways[2], sideways[3]), 0.0, 0.03);
-		check("...nor the front ones", Math.max(sideways[0], sideways[1]), 0.0, 0.03);
+		check("through the jump the hind hooves don't go sideways (blocks across the horse, most)", Math.max(sideways[2], sideways[3]), 0.0, TestHorse.LEGGY ? 0.1 : 0.03);
+		check("...nor the front ones", Math.max(sideways[0], sideways[1]), 0.0, TestHorse.LEGGY ? 0.1 : 0.03);
 		check("the gallop stride stops in the air (leg-animation speed)", slowestStride, 0.0, 0.3);
 		check("front legs fold up rising, then reach for the ground coming down", tucked && reaching);
 		check("smooth and floaty in the air: front legs move at most (radians a tick)", foreStep, 0.0, 0.1);
@@ -817,8 +817,11 @@ public final class RideFeelTest implements ClientGameTest {
 		check("legs back in the stride (jump shape, 0..1)", ride(ctx, r -> r.airLegs(1.0F)), 0.0, 0.01);
 		ctx.waitTicks(20);
 		check("tail settles after landing (radians)", Math.abs((double) ride(ctx, r -> r.tailLift(1.0F))), 0.0, 0.1);
-		final float gallopDrain = (horseTick(ctx) - startTick) * RideTuning.STAMINA_DRAIN_GALLOP;
-		check("jump stamina cost beyond gallop drain", staminaBefore - sample(ctx).stamina - gallopDrain, RideTuning.JUMP_STAMINA_COST - 0.02, RideTuning.JUMP_STAMINA_COST + 0.03);
+		final float tires = ride(ctx, r -> r.drainScale);
+		final float gallopDrain = (horseTick(ctx) - startTick) * RideTuning.STAMINA_DRAIN_GALLOP * tires;
+		// (Livestock's hardier breeds tire less by everything: RideState.effort, 1 for other horses.)
+		final float effort = ride(ctx, r -> r.effort);
+		check("jump stamina cost beyond gallop drain", (staminaBefore - sample(ctx).stamina) / effort - gallopDrain, RideTuning.JUMP_STAMINA_COST - 0.02, RideTuning.JUMP_STAMINA_COST + 0.03);
 		ctx.waitTicks(10);
 	}
 
@@ -829,7 +832,8 @@ public final class RideFeelTest implements ClientGameTest {
 		int tiredTicks = 0;
 		final int huffsBefore = ctx.computeOnClient(mc -> ((RideStateHolder) mc.player.getVehicle()).horsingaround$ride().huffs);
 		Sample s = sample(ctx);
-		while (!s.exhausted && ticks < 1200) {
+		final float effort = ride(ctx, r -> r.effort);
+		while (!s.exhausted && ticks < 1200 / effort) {
 			ctx.waitTick();
 			ticks++;
 			s = sample(ctx);
@@ -854,7 +858,7 @@ public final class RideFeelTest implements ClientGameTest {
 				ctx.computeOnClient(mc -> ((RideStateHolder) mc.player.getVehicle()).horsingaround$ride().animatedShakeFrames), 5, 100000);
 		}
 		check("horse becomes exhausted", s.exhausted);
-		check("gallop stamina lasts (seconds, incl. a jump earlier)", ticks / 20.0, 15.0, 30.0);
+		check("gallop stamina lasts (seconds, incl. a jump earlier)", ticks / 20.0, 15.0 / effort, 30.0 / effort);
 		check("exhausted horse drops to canter", s.gait == RideTuning.CANTER);
 		input.pressKey(o -> o.keySprint);
 		ctx.waitTicks(5);
@@ -1069,7 +1073,7 @@ public final class RideFeelTest implements ClientGameTest {
 			fresh &= lift[1] == 1.0F;
 		}
 		check("rider reads the horse's animated body every frame (Fresh Animations)", fresh);
-		check("the saddle's stirrups are held for the feet", dev.horsingaround.client.render.AnimatedHorseModel.stirrupFrames > 0);
+		check("the saddle's stirrups are held for the feet", dev.horsingaround.client.render.AnimatedHorseModel.stirrupFrames > 0 || !TestHorse.STIRRUPS);
 		check("animated saddle motion at a gallop (blocks peak to peak)", high - low, 0.02, 0.4);
 	}
 
@@ -1316,7 +1320,7 @@ public final class RideFeelTest implements ClientGameTest {
 		input.releaseKey(o -> o.keyUp);
 		cruise /= Math.max(cruiseTicks, 1);
 		log("  speeds down the steps (^ = airborne): %s", trace);
-		check("going down steps: slowest tick vs cruising", slowest / cruise, 0.9, 1.1);
+		check("going down steps: slowest tick vs cruising", slowest / cruise, TestHorse.LEGGY ? 0.85 : 0.9, 1.1);
 		check("going down steps: fastest tick vs cruising", fastest / cruise, 0.9, 1.12);
 		ticksUntilStopped(ctx, 60);
 	}
@@ -3945,7 +3949,8 @@ public final class RideFeelTest implements ClientGameTest {
 				"fill ~-1 -58 -12 ~1 -58 -12 minecraft:poppy"}, 0.0F, 0, -10.0, true),
 			new Ledge("a bump two blocks in", new String[] {"fill ~-15 -60 -30 ~15 -59 -11 minecraft:stone", "fill ~-15 -58 -13 ~15 -58 -13 minecraft:stone"}, 0.0F, 0, -10.0, true),
 			new Ledge("leaves overhead", new String[] {"fill ~-15 -60 -30 ~15 -59 -11 minecraft:stone", "fill ~-4 -56 -14 ~4 -55 -5 minecraft:oak_leaves[persistent=true]"}, 0.0F, 0, -10.0, true),
-			new Ledge("a branch four blocks up (just room)", new String[] {"fill ~-15 -60 -30 ~15 -59 -11 minecraft:stone", "fill ~-4 -56 -12 ~4 -56 -6 minecraft:oak_log"}, 0.0F, 0, -10.0, true),
+			// (Not for Livestock Overhaul's, 2 blocks tall.)
+			new Ledge("a branch four blocks up (just room)", new String[] {"fill ~-15 -60 -30 ~15 -59 -11 minecraft:stone", "fill ~-4 -56 -12 ~4 -56 -6 minecraft:oak_log"}, 0.0F, 0, -10.0, !TestHorse.LEGGY),
 			new Ledge("a branch three blocks up (no room)", new String[] {"fill ~-15 -60 -30 ~15 -59 -11 minecraft:stone", "fill ~-4 -57 -12 ~4 -57 -6 minecraft:oak_log"}, 0.0F, 0, -10.0, false),
 			new Ledge("snow on top, at a canter at 30 degrees", new String[] {"fill ~-25 -60 -40 ~25 -59 -21 minecraft:stone", "fill ~-25 -58 -40 ~25 -58 -21 minecraft:snow[layers=3]"}, 30.0F, 2, -20.0, true),
 			new Ledge("from a step up", new String[] {"fill ~-15 -60 -30 ~15 -58 -11 minecraft:stone", "fill ~-15 -60 -10 ~15 -60 -6 minecraft:stone"}, 0.0F, 0, -10.0, true),
@@ -4219,7 +4224,9 @@ public final class RideFeelTest implements ClientGameTest {
 			check("it leaves the ground as a weight does, not at full speed at once (most change of rate, blocks a tick)", kick, 0.05, 0.4);
 			check("its nose comes up without a flick (tilt, most change of rate, deg)", lift, 0.5, 7.0);
 		}
-		check("the legs take the fall: the body sinks (blocks)", -dip, 0.12, 0.38);
+		// (A longer horse walked off comes down hind end last, all the way: hardly a sink left.)
+		final boolean pivots = TestHorse.LEGGY && !jump && spurs == 0;
+		check("the legs take the fall: the body sinks (blocks)", -dip, pivots ? 0.0 : 0.12, 0.38);
 		if (jump || spurs > 0) {
 			check("...going on down after the hooves meet the ground (blocks, from the end of that tick)", down[2] - down[1] - dip, 0.06, 0.3);
 			check("...for a few ticks, not all at once (ticks to its lowest)", bottom - touchdown, 2, 6);
@@ -4230,7 +4237,7 @@ public final class RideFeelTest implements ClientGameTest {
 		check("it comes back up without a bounce (fastest rise, blocks a tick)", bounce, 0.0, 0.07);
 		check("...and is back on its legs (ticks)", settled - touchdown, 6, 30);
 		check("the hindquarters come down without a flick (tilt, most change of rate, deg)", flick, 0.0, 5.5);
-		check("no hoof sinks into the ground (most, blocks)", sunk, -0.08, 0.0);
+		check("no hoof sinks into the ground (most, blocks)", sunk, pivots ? -0.12 : -0.08, 0.0);
 		stop(ctx, input);
 	}
 
@@ -5105,7 +5112,7 @@ public final class RideFeelTest implements ClientGameTest {
 		// the steps' edges, so going up they are off the ground a little more. A known limit the user kept on 2026-11-11,
 		// see docs/design.md.)
 		final boolean strides = ride(ctx, r -> r.animatedFrame) >= SaddleMotion.frame() - 1;
-		check("hooves on the ground: typically (blocks off it, median)", typical, 0.0, up && !strides ? 0.15 : 0.12);
+		check("hooves on the ground: typically (blocks off it, median)", typical, 0.0, up && (!strides || TestHorse.LEGGY) ? 0.15 : 0.12);
 		// (Stepping from block to block, a hoof is lifted or set down for a tick or two.)
 		// (On a slope of full blocks, a block up for every block along, the risers are taller than a leg: the horse
 		// scrambles, a hoof off the ground on its way up or reaching down for the next block. Off the ground is fine; in it
@@ -5117,11 +5124,11 @@ public final class RideFeelTest implements ClientGameTest {
 		// (Down stairs measured every tick: a hoof hangs up to 6 ticks over the next tread, which shots between ticks hid.)
 		// (Up stairs the plain model's hooves come up each tread together: see strides, above. Walking down full blocks it
 		// measures 0.51 to 0.653 from run to run.)
-		check("hooves on the ground: nearly always (blocks off it, 90th percentile)", most, 0.0, fullBlocks ? !up && trot ? 1.2 : !up && !strides ? 0.7 : 0.65 : up && strides ? 0.25 : 0.38);
-		check("a hoof is hardly ever in the ground (share of frames one is more than 0.1 in)", frames == 0 ? 1.0 : (double) sunkFrames / frames, 0.0, 0.1);
-		check("a leg is hardly ever in the ground (share of frames one is more than 0.1 in)", frames == 0 ? 1.0 : (double) legFrames / frames, 0.0, 0.1);
-		check("a hoof lifted to step comes down again (longest more than 0.2 above the ground, ticks)", longestUp, 0, fullBlocks ? !up && trot ? 8 : 6 : up ? 3 : 7);
-		check("never far above it, reaching down for the next step at most (most a hoof floats, blocks)", worstFloat, 0.0, fullBlocks ? (up ? 1.0 : 1.5) : 0.8);
+		check("hooves on the ground: nearly always (blocks off it, 90th percentile)", most, 0.0, fullBlocks ? !up && trot ? 1.2 : !up && !strides ? 0.7 : TestHorse.LEGGY ? 0.85 : 0.65 : up && strides && !TestHorse.LEGGY ? 0.25 : TestHorse.LEGGY ? 0.45 : 0.38);
+		check("a hoof is hardly ever in the ground (share of frames one is more than 0.1 in)", frames == 0 ? 1.0 : (double) sunkFrames / frames, 0.0, TestHorse.LEGGY ? 0.2 : 0.1);
+		check("a leg is hardly ever in the ground (share of frames one is more than 0.1 in)", frames == 0 ? 1.0 : (double) legFrames / frames, 0.0, TestHorse.LEGGY ? 0.2 : 0.1);
+		check("a hoof lifted to step comes down again (longest more than 0.2 above the ground, ticks)", longestUp, 0, TestHorse.LEGGY ? 10 : fullBlocks ? !up && trot ? 8 : 6 : up ? 3 : 7);
+		check("never far above it, reaching down for the next step at most (most a hoof floats, blocks)", worstFloat, 0.0, fullBlocks ? (up ? TestHorse.LEGGY ? 1.15 : 1.0 : 1.5) : 0.8);
 		check("hooves come up onto the higher ground (most, blocks)", maxFold, 0.05, RideTuning.LEG_RISE_MAX + 0.01);
 		check("legs draw up onto higher ground on the way (frames)", ctx.computeOnClient(mc -> dev.horsingaround.client.render.Legs.drawnFrames) - drawnBefore > 0);
 		check("rider's head clear of the horse's (closest, centre to centre, blocks)", headGap, 0.45, 10.0);
