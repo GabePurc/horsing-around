@@ -92,8 +92,11 @@ public final class ThirdPersonTest implements ClientGameTest {
 			ctx.waitTicks(20);
 
 			turnAndAim(ctx, world);
-			if (CONTROL || !LEAWIND_LOADED) {
-				check("Leawind's Third Person is loaded (run with -Pleawind)", CONTROL);
+			if (CONTROL) {
+				return;
+			}
+			if (!LEAWIND_LOADED) {
+				check("Leawind's Third Person is loaded (run with -Pleawind)", false);
 				return;
 			}
 
