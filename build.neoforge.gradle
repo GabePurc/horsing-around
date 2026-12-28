@@ -151,6 +151,10 @@ dependencies {
 	if (project.hasProperty("spatialGui") && project.hasProperty("spatial_gui_mods")) {
 		project.spatial_gui_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
 	}
+	// -Ppunchy: Punchy! (punchy_mods), for its client test (-Ptests=punchy).
+	if (project.hasProperty("punchy") && project.hasProperty("punchy_mods")) {
+		project.punchy_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
+	}
 	// -Pmusket: ewewukek's Musket Mod and the Cloth Config it needs (musket_mods), for a rider's aim (-Ptests=ride -Psections=hands).
 	if (project.hasProperty("musket") && project.hasProperty("musket_mods")) {
 		project.musket_mods.split(',').each { add runtimeMod, "maven.modrinth:${it.trim()}" }
