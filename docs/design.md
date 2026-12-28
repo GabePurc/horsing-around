@@ -116,7 +116,7 @@ On this mod's setting, the default:
   change that is off (gaits, auto-ride, swim boost, mid-ride speed swings); bond, tack, carts and models stay.
 - Its speed abilities return on this mod's gaits and stamina (user, 2026-11-01, `BreedTraits`): the Quarter Horse's burst
   from a standstill, the Thoroughbred's faster gallop after 5 s flat out (tiring faster), the Arabian's endurance. Its
-  charge is the trample, bashing hostile mobs as hard as Icy's.
+  charge bashes hostile mobs only, and the horse keeps its pace.
 - Its models are treated like an animation pack: the rider rides their measured motion, only this mod's lean banks them,
   the ride's legs, neck, tail and stirrups go on them, and the ride tilts on legs measured from the model.
 - Its gear works (user, 2026-11-02): a cart's riders sit square on its bench, heads turning as a neck does. A cart turns as a real one does

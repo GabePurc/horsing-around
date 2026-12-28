@@ -5,14 +5,10 @@ import dev.horsingaround.net.ServerRules;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.lang.reflect.Field;
-import java.util.Set;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
@@ -22,7 +18,7 @@ import org.jspecify.annotations.Nullable;
  * ({@link HorseConfig#ridingStyle}: the host's setting in singleplayer, the server's own file on a server):
  * <ul>
  * <li>this mod's (the default): it rides Icy's breeds as well as vanilla's horses (the managed tag lists them), and Icy's
- * own riding that would change how they ride (gaits, double-tap auto-ride, swim boost, its speed abilities and charge) is
+ * own riding that would change how they ride (gaits, double-tap auto-ride, swim boost, its speed abilities) is
  * turned off by the mixins in mixin/icy and client/mixin/icy; its breeds' speed abilities come back on this mod's gaits
  * and stamina (BreedTraits). Everything else of Icy's stays: breeds, bond, tack, carts, combat, rearing, its models.</li>
  * <li>Icy's: this mod leaves every horse alone.</li>
@@ -36,6 +32,8 @@ public final class IcyCompat {
 	public static final boolean LOADED = Platform.isModLoaded(MOD_ID) || Platform.isModLoaded("icys_better_horses");
 	/** The horses Icy's mod rides: vanilla's horse, donkey, mule and undead horses, and its breeds. */
 	private static final TagKey<net.minecraft.world.entity.EntityType<?>> ICY_HORSES = TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(MOD_ID, "horses"));
+	/** What Icy's Brick Break smashes. */
+	static final TagKey<net.minecraft.world.level.block.Block> BREAKABLE = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(MOD_ID, "horse_breakable"));
 	private static final MethodHandles.Lookup LOOKUP = MethodHandles.publicLookup();
 	/** (Where Icy's wagon model has its front axle.) */
 	private static final double WAGON_FRONT_AXLE = 1.8125;
@@ -73,48 +71,45 @@ public final class IcyCompat {
 		}
 	}
 
-	/** Whether Icy's own switch for a breed ability (BhAbility, by name) is on: its config (on if it can't be read). */
+	/**
+	 * Whether Icy's own switch for a breed ability (BhAbility, by name) is on: its config (if it can't be read, as
+	 * Icy's comes: only Brick Break is off).
+	 */
 	public static boolean abilityOn(final int trait) {
 		final MethodHandle on = trait < Api.ABILITY_ON.length ? Api.ABILITY_ON[trait] : null;
 		if (on == null) {
-			return true;
+			return trait < BreedTraits.SHIRE;
 		}
 		try {
 			return (boolean) on.invokeExact();
 		} catch (final Throwable e) {
-			return true;
+			return trait < BreedTraits.SHIRE;
 		}
 	}
 
 	/**
-	 * Whether this is one of Icy's breeds with its charge switched on, by the server and by the rider (Icy's Toggle Horse
-	 * Charge key): the trample then also bashes hostile mobs, as the charge did.
+	 * Which of the horse's breed abilities just went off, by Icy's number for its badge (shown for two seconds), or -1 for
+	 * none.
 	 */
-	public static boolean bashes(final Entity horse, final Entity rider) {
-		if (!LOADED || Api.BREED_KEY == null || Api.CHARGE_ON == null || Api.BREED_DATA == null || Api.ARCHETYPE == null
-			|| Api.BASH_DAMAGE == null || Api.BASH_KNOCKBACK == null) {
-			return false;
+	public static int pulse(final Entity horse) {
+		if (Api.PULSE == null || Api.PULSE_VARIANT == null) {
+			return -1;
 		}
 		try {
-			return (boolean) Api.CHARGE_ON.invokeExact() && (Object) Api.BREED_KEY.invokeExact(horse) != null
-				&& (Api.CHARGE_OFF == null || !Api.CHARGE_OFF.contains(rider.getUUID()));
+			final int pulse = (int) Api.PULSE.invokeExact(horse);
+			return pulse == 0 ? -1 : (int) Api.PULSE_VARIANT.invokeExact(pulse);
 		} catch (final Throwable e) {
-			return false;
+			return -1;
 		}
 	}
 
-	/**
-	 * Icy's charge, for the trample (see {@link #bashes}): its damage at full pace (Icy's: by the breed's class and its
-	 * armour) and its knockback (1 is the trample's own), into out. False if they can't be read.
-	 */
-	public static boolean bash(final AbstractHorse horse, final double[] out) {
+	/** Whether one of Icy's breeds walks through cobwebs and berry bushes unhurt and unslowed (the Percheron, the Icelandic). */
+	public static boolean unsnagged(final Entity horse) {
+		if (!LOADED || Gear.UNSNAGGED == null) {
+			return false;
+		}
 		try {
-			final Object archetype = Api.ARCHETYPE.invoke(Api.BREED_DATA.invoke((Object) Api.BREED_KEY.invokeExact((Entity) horse)));
-			final String path = BuiltInRegistries.ENTITY_TYPE.getKey(horse.getType()).getPath();
-			final double barding = Math.min("clydesdale_horse".equals(path) ? 5.0 : 3.0, horse.getAttributeValue(Attributes.ARMOR) * 0.25);
-			out[0] = Math.min(30.0, 7.0 * (double) Api.BASH_DAMAGE.invoke(archetype) + barding);
-			out[1] = (double) Api.BASH_KNOCKBACK.invoke(archetype);
-			return true;
+			return (boolean) Gear.UNSNAGGED.invokeExact(horse);
 		} catch (final Throwable e) {
 			return false;
 		}
@@ -269,6 +264,7 @@ public final class IcyCompat {
 			return MethodHandles.insertArguments(LOOKUP.findVirtual(HORSE_DATA, "bh_hasGear", MethodType.methodType(boolean.class, slot)), 1, slot.getField("HOOVES").get(null))
 				.asType(MethodType.methodType(boolean.class, Entity.class));
 		});
+		static final @Nullable MethodHandle UNSNAGGED = find(() -> LOOKUP.findStatic(Class.forName("icy.betterhorses.net.feature.breed.SlowBlockImmunity"), "ignoresSlowBlocks", MethodType.methodType(boolean.class, Entity.class)));
 		static final @Nullable MethodHandle HOOVES_ON = find(() -> LOOKUP.findStatic(Class.forName("icy.betterhorses.net.BhConfig"), "hoovesEnabled", MethodType.methodType(boolean.class)));
 		static final @Nullable MethodHandle AXLE = find(() -> {
 			final Class<?> type = Class.forName("icy.betterhorses.net.entity.CartType");
@@ -302,27 +298,14 @@ public final class IcyCompat {
 		static final @Nullable MethodHandle BOND = find(() -> LOOKUP.findVirtual(HORSE_DATA, "bh_getBond", MethodType.methodType(int.class))
 			.asType(MethodType.methodType(int.class, Entity.class)));
 		static final @Nullable MethodHandle BOND_TIER = find(() -> LOOKUP.findStatic(Class.forName("icy.betterhorses.net.BhHorseTraits"), "bondTier", MethodType.methodType(int.class, int.class)));
-		/** () boolean, by BreedTraits' trait: the switches for the Quarter Horse's burst, the Thoroughbred's top end, the Arabian's endurance. */
-		static final @Nullable MethodHandle[] ABILITY_ON = {null, ability("QUARTER_BURST"), ability("THOROUGHBRED_TOP_END"), ability("ARABIAN_ENDURANCE")};
-		/** (Entity) Object: the breed key; Object: its data, that's archetype, and its bash damage and knockback; () boolean: the charge's switch. */
-		static final @Nullable MethodHandle BREED_KEY = find(() -> LOOKUP.findVirtual(HORSE_DATA, "bh_getBreedKey", MethodType.methodType(net.minecraft.resources.ResourceKey.class))
-			.asType(MethodType.methodType(Object.class, Entity.class)));
-		private static final @Nullable Class<?> BREED_DATA_CLASS = find(() -> Class.forName("icy.betterhorses.net.BhBreedData"));
-		private static final @Nullable Class<?> ARCHETYPE_CLASS = find(() -> Class.forName("icy.betterhorses.net.registry.ArchetypeType"));
-		static final @Nullable MethodHandle BREED_DATA = find(() -> LOOKUP.findStatic(BREED_DATA_CLASS, "of", MethodType.methodType(BREED_DATA_CLASS, net.minecraft.resources.ResourceKey.class)));
-		static final @Nullable MethodHandle ARCHETYPE = find(() -> LOOKUP.findVirtual(BREED_DATA_CLASS, "archetype", MethodType.methodType(ARCHETYPE_CLASS)));
-		static final @Nullable MethodHandle BASH_DAMAGE = find(() -> LOOKUP.findVirtual(ARCHETYPE_CLASS, "bashDamage", MethodType.methodType(double.class)));
-		static final @Nullable MethodHandle BASH_KNOCKBACK = find(() -> LOOKUP.findVirtual(ARCHETYPE_CLASS, "bashKnockback", MethodType.methodType(double.class)));
-		static final @Nullable MethodHandle CHARGE_ON = find(() -> {
-			final Class<?> feature = Class.forName("icy.betterhorses.net.BhFeature");
-			return LOOKUP.findVirtual(feature, "on", MethodType.methodType(boolean.class)).bindTo(feature.getField("HORSE_CHARGE").get(null));
-		});
-		/** The riders who switched the charge off. */
-		static final @Nullable Set<?> CHARGE_OFF = find(() -> {
-			final Field off = Class.forName("icy.betterhorses.net.feature.HorseCombat").getDeclaredField("chargeOff");
-			off.setAccessible(true);
-			return (Set<?>) off.get(null);
-		});
+		/** () boolean, by BreedTraits' trait: the switches for the Quarter Horse's burst, the Thoroughbred's top end, the Arabian's endurance,
+		 * the draughts' Brick Break. */
+		static final @Nullable MethodHandle[] ABILITY_ON = {null, ability("QUARTER_BURST"), ability("THOROUGHBRED_TOP_END"), ability("ARABIAN_ENDURANCE"),
+			ability("SHIRE_BRICK"), ability("BELGIAN_BRICK")};
+		/** (Entity) int: the horse's pulse, 0 when nothing just went off, and (int) int: which it is. */
+		static final @Nullable MethodHandle PULSE = find(() -> LOOKUP.findVirtual(HORSE_DATA, "bh_getPulse", MethodType.methodType(int.class))
+			.asType(MethodType.methodType(int.class, Entity.class)));
+		static final @Nullable MethodHandle PULSE_VARIANT = find(() -> LOOKUP.findStatic(Class.forName("icy.betterhorses.net.BhSurge"), "variant", MethodType.methodType(int.class, int.class)));
 
 		private static @Nullable MethodHandle ability(final String name) {
 			return find(() -> {

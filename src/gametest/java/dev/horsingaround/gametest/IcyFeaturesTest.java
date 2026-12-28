@@ -193,6 +193,15 @@ public final class IcyFeaturesTest implements ClientGameTest {
 				chargeToggle(ctx, input, world);
 				comforts(ctx, input, world);
 			}
+			if (all || only.contains("bash")) {
+				bash(ctx, input, world);
+			}
+			if (all || only.contains("brick")) {
+				brick(ctx, input, world);
+			}
+			if (all || only.contains("snags")) {
+				snags(ctx, input, world);
+			}
 			if (all || only.contains("riders")) {
 				cartRiders(ctx, input, world);
 			}
@@ -2334,6 +2343,179 @@ public final class IcyFeaturesTest implements ClientGameTest {
 				.invoke(null, server.getPlayerList().getPlayers().getFirst().getUUID(), on);
 		} catch (final ReflectiveOperationException e) {
 			throw new IllegalStateException("Icy's charge toggle changed", e);
+		}
+	}
+
+	// ---- The charge ----
+
+	/** What one charge did to whatever stood in the lane. */
+	private record Bash(double lost, String source, boolean credited, int meter, boolean thud, double pace, double after) {
+	}
+
+	/** Icy's own charge on this mod's riding: a hostile mob is bashed as on Icy's riding, the horse keeps its pace, and other animals are left be. */
+	private void bash(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Icy's charge");
+		setRidingStyle(ctx, world, HorseConfig.RidingStyle.ICYS);
+		final Bash icys = charge(ctx, input, world, "american_paint_horse", "husk", 1)[0];
+		setRidingStyle(ctx, world, HorseConfig.RidingStyle.HORSING_AROUND);
+		final Bash ours = charge(ctx, input, world, "american_paint_horse", "husk", 1)[0];
+		log("  into a husk on Icy's riding: %s%n  on this mod's: %s", icys, ours);
+		check("a husk galloped into is bashed about as hard as on Icy's riding (damage, / Icy's)", ours.lost / Math.max(icys.lost, 0.1), 0.8, 1.4);
+		check("...by Icy's charge, to the rider's credit", ours.source.contains("horse_bash") && ours.credited);
+		check("...with its thud, and its meter full before (percent)", ours.thud ? ours.meter : -1, 100, 100);
+		check("...and the horse keeps its pace (after the bash, / before)", ours.after / ours.pace, 0.95, 1.05);
+		check("a cow galloped into isn't bashed (damage)", charge(ctx, input, world, "american_paint_horse", "cow", 1)[0].lost, 0.0, 0.0);
+		final Bash[] chain = charge(ctx, input, world, "percheron_horse", "husk", 2);
+		check("a bonded Percheron bashes straight on into the next husk (its Chain Charge)", chain[0].source.contains("horse_bash") && chain[1].source.contains("horse_bash"));
+	}
+
+	/** Gallops the breed into {@code count} of the target in a row, and reports what became of each. */
+	private Bash[] charge(
+		final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String breed, final String target, final int count
+	) {
+		final int x = nextLane();
+		final int id = summon(ctx, world, breed, SADDLE, x, GROUND);
+		onHorse(world, id, horse -> call(horse, "bh_setBond", 100));
+		for (int i = 0; i < count; i++) {
+			world.getServer().runCommand(String.format(Locale.ROOT,
+				"summon minecraft:%s %d.5 %d -%d.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"bashed_%d_%d\"]}", target, x, GROUND, 45 + i * 10, x, i));
+		}
+		board(ctx, world, x);
+		final net.minecraft.world.entity.LivingEntity[] victims = new net.minecraft.world.entity.LivingEntity[count];
+		world.getServer().runOnServer(server -> {
+			for (int i = 0; i < count; i++) {
+				final String tag = "bashed_" + x + "_" + i;
+				victims[i] = server.overworld().getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(LivingEntity.class), h -> h.entityTags().contains(tag)).getFirst();
+			}
+		});
+		final boolean[] thud = new boolean[1];
+		final net.minecraft.client.sounds.SoundEventListener ear = (sound, set, range) -> thud[0] |= sound.getIdentifier().getPath().contains("thud");
+		ctx.runOnClient(mc -> mc.getSoundManager().addListener(ear));
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		if (managed(ctx)) {
+			spurs(ctx, input, 3);
+		}
+		int meter = -1;
+		double pace = 0.0;
+		double after = 0.0;
+		for (int i = 0; i < 200; i++) {
+			ctx.waitTick();
+			final double[] now = ctx.computeOnClient(mc -> {
+				final Entity v = mc.player.getVehicle();
+				return new double[] {v.getZ(), Math.hypot(v.getX() - v.xo, v.getZ() - v.zo), (int) call(v, "bh_getCharge")};
+			});
+			if (now[0] > -42.0) {
+				pace = now[1];
+				meter = Math.max(meter, (int) now[2]);
+			}
+			after = now[1];
+			if (now[0] < -43.0 - count * 10) {
+				break;
+			}
+		}
+		ctx.runOnClient(mc -> mc.getSoundManager().removeListener(ear));
+		final int most = meter;
+		final double paced = pace;
+		final double left = after;
+		final Bash[] bashes = world.getServer().computeOnServer(server -> java.util.Arrays.stream(victims).map(victim -> new Bash(
+			victim.getMaxHealth() - Math.max(victim.getHealth(), 0.0F),
+			victim.getLastDamageSource() == null ? "none" : victim.getLastDamageSource().getMsgId(),
+			victim.getKillCredit() instanceof net.minecraft.world.entity.player.Player, most, thud[0], paced, left)).toArray(Bash[]::new));
+		stop(ctx, input);
+		dismount(ctx, input);
+		for (int i = 0; i < count; i++) {
+			world.getServer().runCommand("kill @e[tag=bashed_" + x + "_" + i + "]");
+		}
+		world.getServer().runCommand("kill @e[tag=icy_" + x + "]");
+		return bashes;
+	}
+
+	/** Icy's Brick Break, switched on: a galloping Shire or Belgian goes through a wall rather than braking for it, but still round a tree. */
+	private void brick(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Icy's Brick Break");
+		abilities(world, true);
+		double[] ride = into(ctx, input, world, "shire_horse", 6, "oak_planks");
+		check("a bonded Shire gallops through a plank wall (blocks past it)", ride[0], 5.0, 40.0);
+		check("...smashing a hole (blocks)", ride[1], 6, 9);
+		ride = into(ctx, input, world, "belgian_horse", 3, "oak_planks");
+		check("a bonded Belgian gallops through the wall of a house rather than round it (blocks past it)", ride[0], 5.0, 40.0);
+		check("...smashing a hole (blocks)", ride[1], 6, 9);
+		ride = into(ctx, input, world, "shire_horse", 0, "oak_log");
+		check("...but goes round a tree (blocks past it)", ride[0], 5.0, 40.0);
+		check("...leaving it standing (blocks smashed)", ride[1], 0, 0);
+		ride = into(ctx, input, world, "shire_horse", 6, "stone");
+		check("...and brakes for a wall it can't smash (blocks past it)", ride[0], -8.0, 0.0);
+		abilities(world, false);
+		ride = into(ctx, input, world, "shire_horse", 6, "oak_planks");
+		check("with Brick Break off, it brakes for a plank wall too (blocks past it)", ride[0], -8.0, 0.0);
+	}
+
+	/** Gallops the bonded breed at a wall, {@code wide} blocks each side of its line: how far past it gets, and how many blocks of it are gone. */
+	private double[] into(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String breed, final int wide, final String block) {
+		final int x = nextLane();
+		final int id = summon(ctx, world, breed, SADDLE, x, GROUND);
+		onHorse(world, id, horse -> call(horse, "bh_setBond", 100));
+		world.getServer().runCommand(String.format(Locale.ROOT, "fill %d %d -46 %d %d -46 minecraft:%s", x - wide, GROUND, x + wide, GROUND + 3, block));
+		board(ctx, world, x);
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		if (managed(ctx)) {
+			spurs(ctx, input, 3);
+		}
+		double furthest = 0.0;
+		for (int i = 0; i < 140 && furthest > -54.0; i++) {
+			ctx.waitTick();
+			furthest = Math.min(furthest, ctx.computeOnClient(mc -> mc.player.getVehicle().getZ()));
+		}
+		final int gone = world.getServer().computeOnServer(server -> count(server.overworld(), x - wide, GROUND, -46, x + wide, GROUND + 3, -46, Blocks.AIR));
+		stop(ctx, input);
+		dismount(ctx, input);
+		world.getServer().runCommand("kill @e[tag=icy_" + x + "]");
+		return new double[] {-46.0 - furthest, gone};
+	}
+
+	/** Icy's Percheron and Icelandic go through cobwebs and berry bushes as if they weren't there; another breed keeps out. */
+	private void snags(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Icy's breeds that nothing snags");
+		for (final String breed : new String[] {"percheron_horse", "icelandic_horse", "american_paint_horse"}) {
+			for (final String block : new String[] {"cobweb", "sweet_berry_bush[age=3]"}) {
+				final int x = nextLane();
+				summon(ctx, world, breed, SADDLE, x, GROUND);
+				world.getServer().runCommand(String.format(Locale.ROOT, "fill %d %d -32 %d %d -30 minecraft:grass_block", x - 9, GROUND - 1, x + 9, GROUND - 1));
+				world.getServer().runCommand(String.format(Locale.ROOT, "fill %d %d -32 %d %d -30 minecraft:%s", x - 9, GROUND, x + 9, GROUND, block));
+				board(ctx, world, x);
+				input.lookAt(180.0F, 10.0F);
+				input.holdKey(o -> o.keyUp);
+				spurs(ctx, input, 3);
+				double furthest = 0.0;
+				for (int i = 0; i < 140 && furthest > -40.0; i++) {
+					ctx.waitTick();
+					furthest = Math.min(furthest, ctx.computeOnClient(mc -> mc.player.getVehicle().getZ()));
+				}
+				check(breed + " galloped at " + block + ", " + (breed.startsWith("american") ? "keeps out" : "goes through") + " (blocks past it)", -32.0 - furthest,
+					breed.startsWith("american") ? -40.0 : 5.0, breed.startsWith("american") ? 2.0 : 40.0);
+				stop(ctx, input);
+				dismount(ctx, input);
+				world.getServer().runCommand("kill @e[tag=icy_" + x + "]");
+			}
+		}
+	}
+
+	/** Switches Icy's Brick Break (off by default) on or off, as its settings do. */
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	private static void abilities(final TestSingleplayerContext world, final boolean on) {
+		try {
+			final java.lang.reflect.Field field = Class.forName("icy.betterhorses.net.BhConfig").getDeclaredField("abilities");
+			field.setAccessible(true);
+			final Class ability = Class.forName("icy.betterhorses.net.BhAbility");
+			final java.util.Map switches = (java.util.Map) field.get(null);
+			world.getServer().runOnServer(server -> {
+				switches.put(Enum.valueOf(ability, "SHIRE_BRICK"), on);
+				switches.put(Enum.valueOf(ability, "BELGIAN_BRICK"), on);
+			});
+		} catch (final ReflectiveOperationException e) {
+			throw new IllegalStateException("Icy's ability switches changed", e);
 		}
 	}
 

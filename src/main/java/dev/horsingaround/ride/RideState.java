@@ -107,6 +107,8 @@ public final class RideState {
 	final double[] trampleZ = new double[Trample.WINDOW];
 	int trampleTick;
 	int trampleSamples;
+	/** Ground speed on the server over the last few ticks, blocks a tick (0 until measured, or with no player riding). */
+	public float serverPace;
 	/** Huffs played (for tests). */
 	public int huffs;
 	/** Client tick when the exhausted head shake started; Integer.MIN_VALUE when none. */
@@ -268,6 +270,10 @@ public final class RideState {
 	int burstCooldown;
 	int topEndTicks;
 	float topEnd;
+	/** Brick Break: ticks until it can smash a wall again, whether it could now, and whether the rider is at one it will. */
+	int smashRest;
+	boolean smashes;
+	boolean smashOnLine;
 
 	// Visual body pose, computed on every client for every horse.
 	float lean;
@@ -631,6 +637,7 @@ public final class RideState {
 		this.leapt = false;
 		this.ledgeOnLine = false;
 		this.hurdleOnLine = false;
+		this.smashOnLine = false;
 		this.jumpLift = 0.0F;
 		this.hurdleForward = 0.0F;
 		this.bankTicks = 0;
