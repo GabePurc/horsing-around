@@ -1,13 +1,12 @@
 package dev.horsingaround.gametest;
 
+//? if >=1.21.9 {
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.horsingaround.ride.RideState;
 import dev.horsingaround.ride.RideStateHolder;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
-import java.util.List;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -15,10 +14,13 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+//?}
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 /**
@@ -33,13 +35,11 @@ final class ReinProbe {
 	record Rein(double offNose, double offFist, Vector3f onNose, Vector3f onArm, Vec3 horse, Vec3 fist) {
 	}
 
+	//? if >=1.21.9 {
 	private record Drawn(EntityModel<?> model, LivingEntityRenderState state, Matrix4f pose) {
 	}
 
 	private record Caught(List<Drawn> models, List<EntityRenderState.LeashState> reins, List<Matrix4f> at) {
-	}
-
-	private ReinProbe() {
 	}
 
 	/** The reins of {@code horse} (the right one, then the left), {@code driver} holding them. */
@@ -149,5 +149,14 @@ final class ReinProbe {
 			}
 		}
 		throw new AssertionError("no " + name + " in " + model.getClass());
+	}
+	//?} else {
+	/*// (Before 1.21.9 nothing is submitted that could be caught.)
+	static List<Rein> reins(final Minecraft mc, final Entity horse, final Entity driver, final float partial) {
+		return List.of();
+	}
+	*///?}
+
+	private ReinProbe() {
 	}
 }

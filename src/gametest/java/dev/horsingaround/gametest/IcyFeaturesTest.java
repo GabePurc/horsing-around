@@ -660,11 +660,14 @@ public final class IcyFeaturesTest implements ClientGameTest {
 	 * lot), and nothing on a cart jumps from one tick's last frame to the next tick's first: over rolling hills, weaving.
 	 */
 	private void reins(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		// (Before that there is nothing to measure them by, see ReinProbe.)
+		//? if >=1.21.9 {
 		for (final String what : List.of("cart", "wagon", "coach")) {
 			for (final int spurs : new int[] {1, 3}) {
 				reinDrive(ctx, input, world, what, spurs);
 			}
 		}
+		//?}
 	}
 
 	/** How suddenly a drawn place changes its speed, up and down and along the ground (blocks or degrees a tick, from tick to tick): typically, and the worst few with when. */
