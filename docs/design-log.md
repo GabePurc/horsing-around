@@ -147,12 +147,12 @@ This area was reworked most. Read it before changing it.
 
 2026-11-06, one day of play-tests with the user, each step fixing the last:
 
-- Icy's wheel animation bounced the bed and rider, and lean came only from the tilt. Easing it hard onto the wheels felt "extremely rigid".
+- Icy's wheel animation bounced bed and rider. Easing it hard onto the wheels felt "extremely rigid".
 - Soft springs on tilt and height felt floaty, and a body hung from the hitch flew up 2-block rises; wheels then roll as if on ramps.
 - Keeping the body out of the ground by tilting it tipped a cart nearly on end downhill: it rises on its wheels, tilt capped.
 - Gravity and suspension per corner gave weight, but at speed each block edge made an axle hop ("really jerky"): the body follows ground averaged along the cart, wider at speed.
-- 2026-12-29: "a bit of anxiety": its nose rocked 6 degrees, twice a second. A 14-block average alone sank it into crests and holes; hard limits on it kicked at each edge; stiffer damping only cost weight. What still jumped was the push up out of the ground: seeing the step coming cured it.
-- A field with an initializer plus a `static` one with an initializer in a mixin left the instance one unset (a crash): keep such statics in plain classes.
+- 2026-12-29: "a bit of anxiety": its nose rocked 6 degrees, twice a second. A 14-block average alone sank it into crests; hard limits kicked at each edge; stiffer damping cost weight. Pushing it up out of the ground jolted it: it now sees the step coming.
+- A field with an initializer plus a `static` one with an initializer in a mixin left the instance one unset: keep such statics in plain classes.
 
 ## Multiplayer and versions
 
