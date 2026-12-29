@@ -135,8 +135,8 @@ On this mod's setting, the default:
 - A cart has weight, not rigid or afloat (user, 2026-11-06). Each corner rides on suspension: with nothing under it, it
   falls at a horse's gravity; landing, it compresses and settles, the wheel going up into the cart. The body follows the ground
   averaged along the cart, over more of it the faster it goes: driving is relaxing (user, 2026-12-29), no rocking over
-  rolling ground; the wheels take each block. The horse meets
-  the shafts softly, and they give a little as it pulls or slows. The cart stands further back by the horse's size, so the
+  rolling ground, rising to a step before it gets there; the wheels take each block. The shafts give a little.
+  The reins run from the bridle to the driver's fists in every frame (user, 2026-12-29). The cart stands further back by the horse's size, so the
   rider isn't in its hindquarters (user). The shafts swing and stretch to stay on the horse whatever the cart does (user).
 - The stagecoach (user) rides the same way on its four wide wheels, the second horse going over the ground as the
   first does. People stand in it, so it hardly leans, and its real walls and floor are where it's drawn. Icy's mod stops it at walls.

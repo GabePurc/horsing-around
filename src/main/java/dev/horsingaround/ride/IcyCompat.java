@@ -227,6 +227,19 @@ public final class IcyCompat {
 		}
 	}
 
+	/** How far above its feet Icy's mod has the driver of a cart seated, and turns them about. */
+	public static float seatPivot(final Entity driver, final Entity horse) {
+		//? if >=1.20.5 {
+		return (float) driver.getVehicleAttachmentPoint(horse).y;
+		//?} else {
+		/*try {
+			return Gear.SEAT_DROP == null ? 0.0F : (float) (double) Gear.SEAT_DROP.invokeExact(driver);
+		} catch (final Throwable e) {
+			return 0.0F;
+		}
+		*///?}
+	}
+
 	/** Whether the cart the horse pulls has something too tall to roll over right behind it. */
 	public static boolean cartBlockedBehind(final Entity horse) {
 		final CartTrail.Lean cart = cartLean(horse);
@@ -281,6 +294,9 @@ public final class IcyCompat {
 			.asType(MethodType.methodType(float.class, Object.class, float.class)));
 		static final @Nullable MethodHandle CART_HORSE = find(() -> LOOKUP.findVirtual(CART_CLASS, "boundHorse", MethodType.methodType(AbstractHorse.class))
 			.asType(MethodType.methodType(Entity.class, Object.class)));
+
+		//? if <1.20.5
+		/*static final @Nullable MethodHandle SEAT_DROP = find(() -> LOOKUP.findStatic(Class.forName("icy.betterhorses.net.BhRiderSeat"), "seatDrop", MethodType.methodType(double.class, Entity.class)));*/
 
 		private static @Nullable MethodHandle cartIs(final String question) {
 			return find(() -> {

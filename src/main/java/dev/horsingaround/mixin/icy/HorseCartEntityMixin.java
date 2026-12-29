@@ -51,6 +51,9 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 	@Shadow(remap = false)
 	public abstract Vec3 gluedRenderPosition(float partialTick);
 
+	@Shadow(remap = false)
+	public abstract Vec3 renderSeat(Entity passenger, float partialTick);
+
 	@Unique
 	private final CartTrail.Axle horsingaround$axle = new CartTrail.Axle();
 	@Unique
@@ -223,6 +226,11 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 		return seat.add(
 			Mth.sin(rad) * behind + (Mth.cos(horseRad) - Mth.cos(rad)) * beside, 0.0, -Mth.cos(rad) * behind + (Mth.sin(horseRad) - Mth.sin(rad)) * beside
 		);
+	}
+
+	@Override
+	public Vec3 horsingaround$drawnSeat(final Entity passenger, final float partialTick) {
+		return renderSeat(passenger, partialTick);
 	}
 
 	@Override

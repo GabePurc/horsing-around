@@ -219,6 +219,9 @@ public final class IcyFeaturesTest implements ClientGameTest {
 				kinds(ctx, input, world);
 			}
 			// (Last: a coach left behind is solid, and in the way.)
+			if (all || only.contains("reins")) {
+				reins(ctx, input, world);
+			}
 			if (all || only.contains("coach")) {
 				coach(ctx, input, world);
 				coachHill(ctx, input, world);
@@ -419,8 +422,9 @@ public final class IcyFeaturesTest implements ClientGameTest {
 		check("...its wheels on the ground and its ramps (blocks off them, most)", wheelHigh, 0.0, 0.6);
 		check("...and not sunk far into it (blocks)", -wheelLow, 0.0, 0.6);
 		check("...and tilts smoothly (degrees a tick, most)", tiltJump, 0.0, 7.0);
-		// (A little steeper than the slope: the horse's feet climb each step before its middle, where the hitch is, is over it.)
-		check("...going up with the slope (degrees, on average; a slope of 1 in 3 is 18)", slopeTilt / Math.max(slopeTicks, 1), 14.0, 25.0);
+		// (A little steeper than the slope: the horse's feet climb each step before its middle, where the hitch is, is over it.
+		// Or less steep: its wheels rise to a step ahead of it, sooner than the horse is up the next.)
+		check("...going up with the slope (degrees, on average; a slope of 1 in 3 is 18)", slopeTilt / Math.max(slopeTicks, 1), 12.0, 25.0);
 		check("galloping on the flat it hardly bounces (blocks, top to bottom)", flatHigh - flatLow, 0.0, 0.08);
 		stop(ctx, input);
 		dismount(ctx, input);
@@ -582,28 +586,7 @@ public final class IcyFeaturesTest implements ClientGameTest {
 	private void calmDrive(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String what, final int spurs) {
 		section("Over rolling hills " + (spurs == 1 ? "at a trot" : "flat out") + ": " + what);
 		final int x = nextLane();
-		world.getServer().runOnServer(server -> {
-			final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-			for (int bx = x - 8; bx <= x + 8; bx++) {
-				for (int bz = -190; bz <= -12; bz++) {
-					final int across = bx - x;
-					final int high = Mth.floor(1.6F + 1.2F * Mth.sin(bz * 0.11F + across * 0.06F) + 0.6F * Mth.sin(bz * 0.29F - across * 0.13F));
-					for (int up = 0; up < high; up++) {
-						server.overworld().setBlockAndUpdate(pos.set(bx, GROUND + up, bz), Blocks.GRASS_BLOCK.defaultBlockState());
-					}
-				}
-			}
-		});
-		if (what.equals("coach")) {
-			hitchCoach(ctx, world, x, true);
-		} else {
-			final int id = summon(ctx, world, what.equals("wagon") ? "belgian_horse" : "american_paint_horse", UPGRADED + ",NoAI:1b", x, GROUND);
-			if (!what.equals("horse")) {
-				onHorse(world, id, horse -> gear(horse, "STABILIZER", item("horse_cart_gear")));
-			}
-			ctx.waitTicks(10);
-			board(ctx, world, x);
-		}
+		ontoHills(ctx, world, what, x);
 		input.lookAt(180.0F, 15.0F);
 		input.holdKey(o -> o.keyUp);
 		spurs(ctx, input, spurs);
@@ -641,6 +624,174 @@ public final class IcyFeaturesTest implements ClientGameTest {
 			check("its nose doesn't rock up and down (degrees off its own average, typically)", bobs[3][0], 0.0, spurs == 1 ? 2.4 : 3.8);
 			check("...nor it from side to side", bobs[4][0], 0.0, spurs == 1 ? 1.8 : 2.9);
 			check("the camera goes up and down no more suddenly than riding (blocks a tick, from tick to tick, typically)", bobs[1][2], 0.0, 0.013);
+		}
+		stop(ctx, input);
+		dismount(ctx, input);
+	}
+
+	/** Rolling hills down the lane at {@code x}, and the player on the horse, cart, wagon or coach at the near end of them. */
+	private void ontoHills(final ClientGameTestContext ctx, final TestSingleplayerContext world, final String what, final int x) {
+		world.getServer().runOnServer(server -> {
+			final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+			for (int bx = x - 8; bx <= x + 8; bx++) {
+				for (int bz = -190; bz <= -12; bz++) {
+					final int across = bx - x;
+					final int high = Mth.floor(1.6F + 1.2F * Mth.sin(bz * 0.11F + across * 0.06F) + 0.6F * Mth.sin(bz * 0.29F - across * 0.13F));
+					for (int up = 0; up < high; up++) {
+						server.overworld().setBlockAndUpdate(pos.set(bx, GROUND + up, bz), Blocks.GRASS_BLOCK.defaultBlockState());
+					}
+				}
+			}
+		});
+		if (what.equals("coach")) {
+			hitchCoach(ctx, world, x, true);
+		} else {
+			final int id = summon(ctx, world, what.equals("wagon") ? "belgian_horse" : "american_paint_horse", UPGRADED + ",NoAI:1b", x, GROUND);
+			if (!what.equals("horse")) {
+				onHorse(world, id, horse -> gear(horse, "STABILIZER", item("horse_cart_gear")));
+			}
+			ctx.waitTicks(10);
+			board(ctx, world, x);
+		}
+	}
+
+	/**
+	 * The reins stay on the horse's mouth and in the driver's hands, on every frame (user, 2026-12-29: they jumped around a
+	 * lot), and nothing on a cart jumps from one tick's last frame to the next tick's first: over rolling hills, weaving.
+	 */
+	private void reins(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		for (final String what : List.of("cart", "wagon", "coach")) {
+			for (final int spurs : new int[] {1, 3}) {
+				reinDrive(ctx, input, world, what, spurs);
+			}
+		}
+	}
+
+	/** How suddenly a drawn place changes its speed, up and down and along the ground (blocks or degrees a tick, from tick to tick): typically, and the worst few with when. */
+	private static String kicks(final List<double[]> ticks, final int at) {
+		final StringBuilder told = new StringBuilder();
+		for (final boolean up : new boolean[] {true, false}) {
+			final List<double[]> kicks = new ArrayList<>();
+			double sum = 0.0;
+			for (int i = 2; i < ticks.size(); i++) {
+				final double[] a = ticks.get(i - 2);
+				final double[] b = ticks.get(i - 1);
+				final double[] c = ticks.get(i);
+				final double kick = up ? Math.abs(c[at + 1] - 2.0 * b[at + 1] + a[at + 1]) : Math.hypot(c[at] - 2.0 * b[at] + a[at], c[at + 2] - 2.0 * b[at + 2] + a[at + 2]);
+				kicks.add(new double[] {kick, i});
+				sum += kick * kick;
+			}
+			kicks.sort((k, l) -> Double.compare(l[0], k[0]));
+			told.append(String.format(Locale.ROOT, "%s %.4f, worst", up ? "up" : "  along", Math.sqrt(sum / Math.max(kicks.size(), 1))));
+			for (int i = 0; i < Math.min(5, kicks.size()); i++) {
+				told.append(String.format(Locale.ROOT, " %.3f@%d", kicks.get(i)[0], (int) kicks.get(i)[1]));
+			}
+		}
+		return told.toString();
+	}
+
+	private void reinDrive(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String what, final int spurs) {
+		section("The reins over rolling hills " + (spurs == 1 ? "at a trot" : "flat out") + ": " + what);
+		final int x = nextLane();
+		ontoHills(ctx, world, what, x);
+		input.lookAt(180.0F, 15.0F);
+		input.holdKey(o -> o.keyUp);
+		spurs(ctx, input, spurs);
+		double offNose = 0.0;
+		double offFist = 0.0;
+		final org.joml.Vector3f[][] spread = {{null, null}, {null, null}, {null, null}, {null, null}};
+		final String[] names = {"horse's body", "driver's fist", "seat", "cart", "tilt", "lean", "heading", "camera"};
+		final double[] jump = new double[names.length];
+		double[] last = null;
+		final List<double[]> ticks = new ArrayList<>();
+		int frames = 0;
+		int horses = 0;
+		for (int i = 0; i < 260; i++) {
+			input.lookAt(180.0F + 14.0F * Mth.sin(i * 0.09F), 15.0F);
+			ctx.waitTick();
+			final List<List<ReinProbe.Rein>> drawn = new ArrayList<>();
+			final double[][] ends = new double[2][];
+			final boolean there = ctx.computeOnClient(mc -> {
+				if (!(mc.player.getVehicle() instanceof final AbstractHorse horse) || horse.getZ() < -178.0) {
+					return false;
+				}
+				final Entity cart = (Entity) call(horse, "bh_getCartEntity");
+				final List<Entity> team = new ArrayList<>(List.of(horse));
+				mc.level.entitiesForRendering().forEach(other -> {
+					if (other != horse && other instanceof final AbstractHorse partner && IcyCompat.coachLead(partner) == horse) {
+						team.add(partner);
+					}
+				});
+				for (int frame = 0; frame <= 4; frame++) {
+					final float partial = frame * 0.25F;
+					for (final Entity pulling : team) {
+						drawn.add(ReinProbe.reins(mc, pulling, mc.player, partial));
+					}
+					if (frame % 4 == 0 && !drawn.get(drawn.size() - team.size()).isEmpty()) {
+						final ReinProbe.Rein rein = drawn.get(drawn.size() - team.size()).getFirst();
+						final net.minecraft.world.phys.Vec3 seat = (net.minecraft.world.phys.Vec3) call(cart, "renderSeat", mc.player, partial);
+						final net.minecraft.world.phys.Vec3 at = (net.minecraft.world.phys.Vec3) call(cart, "gluedRenderPosition", partial);
+						final CartTrail.Lean lean = (CartTrail.Lean) cart;
+						ends[frame / 4] = new double[] {
+							rein.horse().x, rein.horse().y, rein.horse().z, rein.fist().x, rein.fist().y, rein.fist().z, seat.x, seat.y, seat.z,
+							at == null ? 0.0 : at.x, at == null ? 0.0 : at.y, at == null ? 0.0 : at.z,
+							(float) call(cart, "renderTilt", partial), 0.0, 0.0, lean.horsingaround$roll(partial), 0.0, 0.0,
+							Mth.wrapDegrees(lean.horsingaround$yaw(partial) - 180.0F), 0.0, 0.0, 0.0, dev.horsingaround.client.RideCamera.pivotY(partial), 0.0
+						};
+					}
+				}
+				return true;
+			});
+			if (!there) {
+				break;
+			}
+			horses = Math.max(horses, drawn.size() / 5);
+			for (final List<ReinProbe.Rein> reins : drawn) {
+				for (int side = 0; side < reins.size(); side++) {
+					final ReinProbe.Rein rein = reins.get(side);
+					offNose = Math.max(offNose, rein.offNose());
+					offFist = Math.max(offFist, rein.offFist());
+					for (int end = 0; end < 2; end++) {
+						final org.joml.Vector3f on = end == 0 ? rein.onNose() : rein.onArm();
+						final org.joml.Vector3f[] range = spread[end * 2 + side % 2];
+						range[0] = range[0] == null ? new org.joml.Vector3f(on) : range[0].min(on);
+						range[1] = range[1] == null ? new org.joml.Vector3f(on) : range[1].max(on);
+					}
+					frames++;
+				}
+			}
+			if (last != null && ends[0] != null) {
+				for (int value = 0; value < names.length; value++) {
+					final int k = value * 3;
+					jump[value] = Math.max(jump[value], Math.sqrt(Mth.square(ends[0][k] - last[k]) + Mth.square(ends[0][k + 1] - last[k + 1]) + Mth.square(ends[0][k + 2] - last[k + 2])));
+				}
+			}
+			last = ends[1];
+			if (last != null && i > 60) {
+				ticks.add(last);
+			}
+			if (i == 60) {
+				screenshot(ctx, "icy_reins_" + what + "_" + spurs);
+				sideScreenshot(ctx, "icy_reins_side_" + what + "_" + spurs);
+				last = null;
+			}
+		}
+		final double[] slides = new double[4];
+		for (int end = 0; end < 4; end++) {
+			slides[end] = spread[end][0] == null ? 99.0 : spread[end][1].distance(spread[end][0]) / 16.0;
+		}
+		log("  REINS %s %d: %d ends, %d horses; off the nose %.3f, off the fist %.3f; sliding on the nose %.3f and %.3f, on the arm %.3f and %.3f",
+			what, spurs, frames, horses, offNose, offFist, slides[0], slides[1], slides[2], slides[3]);
+		for (int value = 0; value < names.length; value++) {
+			log("  JUMP %s %d %-14s %.4f; %s", what, spurs, names[value], jump[value], kicks(ticks, value * 3));
+		}
+		check("reins were drawn all the way (ends)", frames, 600, 100000);
+		check("the reins are on the horse's mouth in every frame (blocks off its nose, most)", offNose, 0.0, 0.05);
+		check("...always at the same spot of it (blocks, most)", Math.max(slides[0], slides[1]), 0.0, 0.03);
+		check("...and in the driver's fists (blocks off, most)", offFist, 0.0, 0.08);
+		check("...always at the same spot (blocks, most)", Math.max(slides[2], slides[3]), 0.0, 0.08);
+		for (int value = 0; value < names.length; value++) {
+			check("no jump from one tick to the next: " + names[value], jump[value], 0.0, value >= 4 && value <= 6 ? 0.1 : 0.01);
 		}
 		stop(ctx, input);
 		dismount(ctx, input);

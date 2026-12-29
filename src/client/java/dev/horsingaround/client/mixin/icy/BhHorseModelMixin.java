@@ -1,12 +1,15 @@
 package dev.horsingaround.client.mixin.icy;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.horsingaround.client.render.AnimatedHorseModel;
+import dev.horsingaround.client.render.CartReins;
 import dev.horsingaround.client.render.RidePoseState;
 import dev.horsingaround.client.render.SaddleMotion;
 import dev.horsingaround.ride.RideState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
+import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -28,10 +31,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Pseudo
 @Mixin(targets = "icy.betterhorses.net.client.render.BhHorseModel", remap = false)
-public abstract class BhHorseModelMixin {
+public abstract class BhHorseModelMixin implements CartReins.Mouth {
 	/** Where the saddle sits: this far above the body's pivot, model pixels (where Icy's own models seat the rider). */
 	@Unique
 	private static final float SADDLE_UP = 5.0F;
+	/** How far out from the nose the harness's bridle lies, model pixels. */
+	@Unique
+	private static final float BRIDLE = 0.3F;
 
 	@Shadow(remap = false)
 	@Final
@@ -39,6 +45,12 @@ public abstract class BhHorseModelMixin {
 	@Shadow(remap = false)
 	@Final
 	private ModelPart neck;
+	@Shadow(remap = false)
+	@Final
+	private ModelPart head;
+	@Shadow(remap = false)
+	@Final
+	private ModelPart snout;
 	@Shadow(remap = false)
 	@Final
 	private ModelPart tail;
@@ -65,6 +77,30 @@ public abstract class BhHorseModelMixin {
 	private @Nullable ModelPart horsingaround$rightStirrup;
 	@Unique
 	private boolean horsingaround$stirrupsLooked;
+
+	@Unique
+	private ModelPart @Nullable [] horsingaround$nose;
+	/** The bit across the nose: how far out to each side, how far down and how far forward (model pixels). */
+	@Unique
+	private final Vector3f horsingaround$bit = new Vector3f();
+
+	@Override
+	public ModelPart[] horsingaround$nose() {
+		if (this.horsingaround$nose == null) {
+			this.snout.visit(new PoseStack(), (pose, path, index, cube) -> {
+				if (path.isEmpty() && index == 0) {
+					this.horsingaround$bit.set(cube.maxX + BRIDLE, (cube.minY + cube.maxY) * 0.5F, cube.minZ * 0.5F);
+				}
+			});
+			this.horsingaround$nose = new ModelPart[] {this.rootPart, this.body, this.neck, this.head, this.snout};
+		}
+		return this.horsingaround$nose;
+	}
+
+	@Override
+	public void horsingaround$bit(final boolean left, final Vector3f out) {
+		out.set(left ? this.horsingaround$bit.x : -this.horsingaround$bit.x, this.horsingaround$bit.y, this.horsingaround$bit.z);
+	}
 
 	/**
 	 * Only the ride's lean banks the horse, and only the ride's jump tilt (nose up taking off, down to land) tilts it in a

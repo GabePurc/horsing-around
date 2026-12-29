@@ -225,6 +225,16 @@ public final class RideState {
 	public float riderLegs;
 	public float riderPelvis;
 	public float riderHands;
+	/**
+	 * Driving a cart (render thread, see CartReins): where the driver's fists are on their body (right, then left; model
+	 * pixels), when that was, which hand the reins are going to (1 both in the right, -1 both in the left, 0 one in each),
+	 * and how far they have got.
+	 */
+	public final float[] fists = new float[6];
+	public long fistsAt;
+	public float reinsTo;
+	public float reinsPassed;
+	public long reinsPassedAt;
 
 	/** The move in progress is the horse's in the air, with a hoof put down for it (see the entity mixin): steps up only AIR_STEP. */
 	public boolean airFooting;

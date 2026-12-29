@@ -96,6 +96,9 @@ public final class RidePoser {
 		final RidePoseState pose = (RidePoseState) state;
 		final boolean isHorse = entity instanceof RideStateHolder;
 		final RideStateHolder holder = holder(entity);
+		//? if >=1.21.9
+		pose.horsingaround$setReins(IcyCompat.LOADED && entity instanceof AbstractHorse pulling ? CartReins.fists(pulling, partialTicks) : null);
+		pose.horsingaround$setDriving(null);
 		if (holder == null) {
 			// Render states are reused between entities, so nothing of a ridden horse's pose may carry over.
 			pose.horsingaround$clearPose();
@@ -122,6 +125,11 @@ public final class RidePoser {
 				state.yRot = Mth.clamp(Mth.wrapDegrees(look), -LOOK_LIMIT, LOOK_LIMIT);
 				//? if <1.21.2
 				/*pose.horsingaround$setOnCart();*/
+				if (entity.getVehicle() instanceof AbstractHorse pulling && pulling.getControllingPassenger() == entity) {
+					pose.horsingaround$setDriving(RideStateHolder.managedRide(pulling));
+					//? if <1.21.11
+					/*pose.horsingaround$setHeld(RiderPose.heldBy(entity, HumanoidArm.RIGHT), RiderPose.heldBy(entity, HumanoidArm.LEFT), RiderPose.usingTicks(entity, partialTicks));*/
+				}
 			}
 			pose.horsingaround$setNeck(0.0F);
 			pose.horsingaround$setHeadShake(0.0F, 0.0F);

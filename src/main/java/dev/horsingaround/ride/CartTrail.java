@@ -16,6 +16,10 @@ import static dev.horsingaround.ride.RideTuning.CART_BEHIND_LEAST;
 import static dev.horsingaround.ride.RideTuning.CART_BEHIND_LESS;
 import static dev.horsingaround.ride.RideTuning.CART_BEHIND_SCALE;
 import static dev.horsingaround.ride.RideTuning.CART_COACH_ROLL;
+import static dev.horsingaround.ride.RideTuning.CART_CLIMB_EARLY;
+import static dev.horsingaround.ride.RideTuning.CART_CLIMB_EASE;
+import static dev.horsingaround.ride.RideTuning.CART_CLIMB_REACH;
+import static dev.horsingaround.ride.RideTuning.CART_CLIMB_WITH;
 import static dev.horsingaround.ride.RideTuning.CART_DAMPER;
 import static dev.horsingaround.ride.RideTuning.CART_DRAFT;
 import static dev.horsingaround.ride.RideTuning.CART_DAMPER_GROUND;
@@ -158,6 +162,9 @@ public final class CartTrail {
 		/** Where its driver sits from the horse, with {@code seat} as Icy's mod has it and the cart at {@code yaw}. */
 		Vec3 horsingaround$seat(Vec3 seat, float yaw);
 
+		/** Where someone on it is drawn, as Icy's mod places them: their feet, in the world. */
+		Vec3 horsingaround$drawnSeat(Entity passenger, float partialTick);
+
 		/** How far above where its driver is the driver is drawn, blocks. */
 		float horsingaround$seatRise(float partialTick);
 
@@ -216,6 +223,10 @@ public final class CartTrail {
 		private double walkedWide;
 		private double sheer;
 		private double ramp;
+		/** How fast each corner must come up to be over the ground ahead in time (blocks a tick), and the same from the last walk, for a point this low. */
+		private final double[] climb = new double[4];
+		private double climbs;
+		private double low;
 		private double lastX;
 		private double lastZ;
 		private double lastY;
@@ -402,11 +413,17 @@ public final class CartTrail {
 		hold(axle, wagon, rear - front, shape.acrossReach());
 		if (wagon) {
 			level(axle.held, axle.plane);
+			for (int i = FRONT_LEFT; i <= FRONT_RIGHT; i++) {
+				final double ahead = axle.climb[i];
+				axle.climb[i] = Math.max(ahead, axle.climb[i + 2] * CART_CLIMB_WITH);
+				axle.climb[i + 2] = Math.max(axle.climb[i + 2], ahead * CART_CLIMB_WITH);
+			}
 		} else {
 			look(axle, FRONT_LEFT, level, axle.x + alongX * (rear + axle.behind), axle.z + alongZ * (rear + axle.behind), hitchY, hitchY, alongX, alongZ);
 			axle.plane[FRONT_LEFT] = axle.surface[FRONT_LEFT];
 			axle.plane[REAR_LEFT] = axle.held[REAR_LEFT];
 			axle.plane[REAR_RIGHT] = axle.held[REAR_RIGHT];
+			axle.climb[FRONT_LEFT] = 0.0;
 			carry(axle, FRONT_LEFT, axle.plane[FRONT_LEFT], hitchY);
 		}
 		for (int i = wagon ? FRONT_LEFT : REAR_LEFT; i <= REAR_RIGHT; i++) {
@@ -527,7 +544,9 @@ public final class CartTrail {
 		final double rate = axle.cornerRate[i];
 		final double carried = rate + (held - axle.corner[i]) * CART_SUSPENSION + (held - axle.heldLast[i]) * CART_DAMPER_GROUND - rate * CART_DAMPER;
 		axle.heldLast[i] = held;
-		axle.cornerRate[i] = Math.max(Math.max(carried, rate - CART_GRAVITY), -CART_FALL_MOST);
+		// (Seeing a step coming, it rises to it evenly, instead of being pushed up off it on getting there.)
+		final double climbing = Math.min(axle.climb[i], rate + (axle.climb[i] - rate) * CART_CLIMB_EASE);
+		axle.cornerRate[i] = Math.max(Math.max(Math.max(carried, rate - CART_GRAVITY), -CART_FALL_MOST), axle.climb[i] > 0.0 ? climbing : -CART_FALL_MOST);
 		axle.corner[i] = Mth.clamp(axle.corner[i] + axle.cornerRate[i], hitchY - 8.0, hitchY + 8.0);
 	}
 
@@ -609,6 +628,7 @@ public final class CartTrail {
 		final Axle axle, final int wheel, final Level level, final double x, final double z, final double hitchY, final double alongX, final double alongZ
 	) {
 		final double from = Double.isNaN(axle.wheel[wheel]) ? hitchY : axle.wheel[wheel];
+		axle.low = axle.corner[wheel] + CART_WHEEL_BUMP;
 		look(axle, wheel, level, x, z, from, hitchY, alongX, alongZ);
 		final double under = axle.under[wheel];
 		final boolean none = under == Double.NEGATIVE_INFINITY && axle.ramp == Double.NEGATIVE_INFINITY;
@@ -638,12 +658,14 @@ public final class CartTrail {
 		final double sum = axle.walked;
 		final double sumWide = axle.walkedWide;
 		final double sheer = axle.sheer;
+		final double climbs = axle.climbs;
 		axle.ramp = Math.max(ahead, walk(axle, level, x, z, -alongX, -alongZ, from, hitchY, stretch, wide, start));
 		final double near = (sum + axle.walked) / (2.0 * stretch);
 		final double off = (sumWide + axle.walkedWide) / (2.0 * wide) - near;
 		final double share = Math.max(0.0, 1.0 - (sheer + axle.sheer) * CART_WIDE_SHEER) / Math.cbrt(1.0 + Math.pow(Math.abs(off) / CART_WIDE_OFF, 3.0));
 		// (Over a crest that would have it sink in: no lower than this under where the wheel rolls, which has no edges either.)
 		final double rolls = Math.max(Double.isNaN(under) ? Double.NEGATIVE_INFINITY : under, axle.ramp);
+		axle.climb[corner] = axle.speed < 0.0 ? axle.climbs : climbs;
 		axle.surface[corner] = Math.max(near + off * share, Math.min(near, rolls - CART_WIDE_SINK));
 	}
 
@@ -669,6 +691,7 @@ public final class CartTrail {
 		double sum = 0.0;
 		double sumWide = 0.0;
 		double sheer = 0.0;
+		double climbs = 0.0;
 		double at = 0.0;
 		double height = start;
 		final double furthest = Math.max(wide, CART_RAMP_REACH);
@@ -690,6 +713,7 @@ public final class CartTrail {
 				axle.walked = sum;
 				axle.walkedWide = sumWide;
 				axle.sheer = sheer;
+				axle.climbs = climbs;
 				return best;
 			}
 			final double last = height;
@@ -698,6 +722,9 @@ public final class CartTrail {
 				height = hitchY - 3.0;
 			} else if (!Double.isNaN(top)) {
 				height = top;
+				if (away < CART_CLIMB_REACH && top > axle.low) {
+					climbs = Math.max(climbs, (top - axle.low) * axle.pace / Math.max(away - CART_CLIMB_EARLY, Math.max(axle.pace, 0.1)));
+				}
 				if (away < CART_RAMP_REACH) {
 					best = Math.max(best, top - away * CART_RAMP_SLOPE);
 				}

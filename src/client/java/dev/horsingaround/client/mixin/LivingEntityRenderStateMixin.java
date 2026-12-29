@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 /*import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 *///?}
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -146,6 +147,31 @@ public class LivingEntityRenderStateMixin implements RidePoseState {
 		return this.horsingaround$usingTicks;
 	}
 	*///?}
+
+	@Unique
+	private @Nullable RideState horsingaround$driving;
+	@Unique
+	private Vec3 @Nullable [] horsingaround$reins;
+
+	@Override
+	public void horsingaround$setDriving(final @Nullable RideState ride) {
+		this.horsingaround$driving = ride;
+	}
+
+	@Override
+	public @Nullable RideState horsingaround$driving() {
+		return this.horsingaround$driving;
+	}
+
+	@Override
+	public void horsingaround$setReins(final Vec3 @Nullable [] fists) {
+		this.horsingaround$reins = fists;
+	}
+
+	@Override
+	public Vec3 @Nullable [] horsingaround$reins() {
+		return this.horsingaround$reins;
+	}
 
 	@Override
 	public boolean horsingaround$isRider() {
