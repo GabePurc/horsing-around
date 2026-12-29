@@ -64,6 +64,30 @@ def icyMods = withIcy ? project.icy_mods.split(',').collect { "maven.modrinth:${
 // -PspatialGui: Spatial GUI and the YACL it needs (spatial_gui_mods) in this version's dev runs, for its client test
 // (-Ptests=spatialgui), on the newer loader they ask for. 26.3's runs in the spatialgui compat pack.
 def spatialGuiMods = project.hasProperty("spatialGui") && project.hasProperty("spatial_gui_mods") ? project.spatial_gui_mods.split(',').collect { "maven.modrinth:${it.trim()}" } : []
+// Icy's Library, a mod in Icy's jar: before 26 it needs the game's names as the dev game has them, which Loom gives any mod that is a
+// file by now. (Fetched by its address: resolving anything this early, Loom can't set itself up.)
+def icyLibrary = file(layout.buildDirectory.dir("smoke-icy-library"))
+def remapIcyLibrary = withIcy && sc.current.parsed.matches('<26')
+if (remapIcyLibrary) {
+	def (icyName, icyId) = project.icy_mods.split(',').first().trim().tokenize(':')
+	def icyJar = new File(icyLibrary, "${icyName}-${icyId}.zip")
+	if (!icyJar.exists()) {
+		delete icyLibrary
+		mkdir icyLibrary
+		def fetched = new File(icyLibrary, "fetched")
+		new URI("https://api.modrinth.com/maven/maven/modrinth/${icyName}/${icyId}/${icyName}-${icyId}.jar").toURL().newInputStream(connectTimeout: 30_000, readTimeout: 30_000).withCloseable { from -> fetched.withOutputStream { it << from } }
+		project.copy { spec ->
+			spec.from(zipTree(fetched)) { jars ->
+				jars.include 'META-INF/jars/icys_lib-*.jar'
+				jars.eachFile { it.path = it.name }
+			}
+			spec.includeEmptyDirs = false
+			spec.into icyLibrary
+		}
+		// (Last, so one cut short is fetched again.)
+		fetched.renameTo(icyJar)
+	}
+}
 // (Loom leaves out the plain libraries a mod carries in its jar, such as Icy's Library or YACL's parsers: the game gets
 // them unpacked.)
 def icyLibs = layout.buildDirectory.dir("smoke-icy-libs")
@@ -72,6 +96,9 @@ def unpackIcyLibs = tasks.register("unpackIcyLibs", Sync) {
 	carried.transitive = false
 	from({ carried.collect { zipTree(it) } }) {
 		include 'META-INF/jars/*.jar'
+		if (remapIcyLibrary) {
+			exclude '**/icys_lib-*.jar'
+		}
 		eachFile { path = name }
 	}
 	includeEmptyDirs = false
@@ -89,6 +116,9 @@ dependencies {
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${withIcy && project.hasProperty('icy_fabric_api_version') ? project.icy_fabric_api_version : spatialGuiMods && project.hasProperty('spatial_gui_fabric_api_version') ? project.spatial_gui_fabric_api_version : project.fabric_api_version}"
 	if (withIcy) {
 		icyMods.each { modLocalRuntime it }
+		if (remapIcyLibrary) {
+			modLocalRuntime fileTree(icyLibrary) { include '*.jar' }
+		}
 	}
 	leawindMods.each { modLocalRuntime it }
 	spatialGuiMods.each { modLocalRuntime it }

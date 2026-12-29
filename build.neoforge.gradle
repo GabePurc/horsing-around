@@ -73,7 +73,7 @@ def withLivestock = project.hasProperty("livestock") && project.hasProperty("liv
 // (The compatibility runs load each pack's mods themselves: gradle/client-tests-neoforge.gradle.)
 def compatRuns = gradle.startParameter.taskNames.any { it.contains("runCompat") }
 configure(modDev) {
-	version = forge ? "${mc}-${epicFight ? project.epic_fight_forge_version : withIcy || withLivestock || compatRuns ? project.icy_forge_version : project.forge_version}" : project.neoforge_version
+	version = forge ? "${mc}-${epicFight ? project.epic_fight_forge_version : withIcy || withLivestock || compatRuns ? project.icy_forge_version : project.forge_version}" : withIcy && project.hasProperty("icy_neoforge_version") ? project.icy_neoforge_version : project.neoforge_version
 	addModdingDependenciesTo sourceSets.client
 
 	mods {
