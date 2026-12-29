@@ -363,6 +363,17 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 	}
 
 	@Override
+	public double horsingaround$aside(final double x, final double z, final float partialTick) {
+		// (That line goes through a stagecoach itself, and through the horse of any other.)
+		final Entity on = horsingaround$coach() ? (Entity) (Object) this : boundHorse();
+		if (on == null) {
+			return 0.0;
+		}
+		final float yaw = horsingaround$yaw(partialTick) * Mth.DEG_TO_RAD;
+		return (x - Mth.lerp(partialTick, on.xo, on.getX())) * Mth.cos(yaw) + (z - Mth.lerp(partialTick, on.zo, on.getZ())) * Mth.sin(yaw);
+	}
+
+	@Override
 	public boolean horsingaround$blockedBehind() {
 		final AbstractHorse horse = boundHorse();
 		return horse != null && CartTrail.blockedBehind(this.horsingaround$axle, horse.level(), horse.getY(), this.slackYaw);

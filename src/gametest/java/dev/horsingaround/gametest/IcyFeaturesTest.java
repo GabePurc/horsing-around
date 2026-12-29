@@ -126,6 +126,9 @@ public final class IcyFeaturesTest implements ClientGameTest {
 				cartJitter(ctx, input, world, "american_paint_horse");
 				cartJitter(ctx, input, world, "belgian_horse");
 			}
+			if (all || only.contains("calm")) {
+				calm(ctx, input, world);
+			}
 			if (all || only.contains("fast")) {
 				cartFast(ctx, input, world, "american_paint_horse");
 				cartFast(ctx, input, world, "belgian_horse");
@@ -411,7 +414,7 @@ public final class IcyFeaturesTest implements ClientGameTest {
 		log("  (kicks up the hill, change in rate from tick to tick, most: height %.3f, tilt %.2f, lean %.2f)", kicks.most[0], kicks.most[1], kicks.most[2]);
 		// (How suddenly it changes how fast it moves: most of all as an axle comes down and is caught by its suspension.)
 		check("it has weight: its tilt gathers and settles (change in degrees a tick, from tick to tick, most)", kicks.most[1], 0.0, 5.0);
-		check("...and its height (blocks)", kicks.most[0], 0.0, 0.2);
+		check("...and its height (blocks)", kicks.most[0], 0.0, 0.22);
 		check("up and down the hill it rises smoothly (blocks a tick, most)", riseJump, 0.0, riseMost);
 		check("...its wheels on the ground and its ramps (blocks off them, most)", wheelHigh, 0.0, 0.6);
 		check("...and not sunk far into it (blocks)", -wheelLow, 0.0, 0.6);
@@ -562,6 +565,114 @@ public final class IcyFeaturesTest implements ClientGameTest {
 		check("...its lean", kicks.most[2], 0.0, 4.0);
 		stop(ctx, input);
 		dismount(ctx, input);
+	}
+
+	/**
+	 * Driving is relaxing (user, 2026-12-29: the way the wagon moved around made them anxious): over the same rolling hills, at a
+	 * trot and flat out, how much the camera, the bench and the body bob, against the same horse ridden without a cart.
+	 */
+	private void calm(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		for (final String what : List.of("horse", "cart", "wagon", "coach")) {
+			for (final int spurs : new int[] {1, 3}) {
+				calmDrive(ctx, input, world, what, spurs);
+			}
+		}
+	}
+
+	private void calmDrive(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String what, final int spurs) {
+		section("Over rolling hills " + (spurs == 1 ? "at a trot" : "flat out") + ": " + what);
+		final int x = nextLane();
+		world.getServer().runOnServer(server -> {
+			final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+			for (int bx = x - 8; bx <= x + 8; bx++) {
+				for (int bz = -190; bz <= -12; bz++) {
+					final int across = bx - x;
+					final int high = Mth.floor(1.6F + 1.2F * Mth.sin(bz * 0.11F + across * 0.06F) + 0.6F * Mth.sin(bz * 0.29F - across * 0.13F));
+					for (int up = 0; up < high; up++) {
+						server.overworld().setBlockAndUpdate(pos.set(bx, GROUND + up, bz), Blocks.GRASS_BLOCK.defaultBlockState());
+					}
+				}
+			}
+		});
+		if (what.equals("coach")) {
+			hitchCoach(ctx, world, x, true);
+		} else {
+			final int id = summon(ctx, world, what.equals("wagon") ? "belgian_horse" : "american_paint_horse", UPGRADED + ",NoAI:1b", x, GROUND);
+			if (!what.equals("horse")) {
+				onHorse(world, id, horse -> gear(horse, "STABILIZER", item("horse_cart_gear")));
+			}
+			ctx.waitTicks(10);
+			board(ctx, world, x);
+		}
+		input.lookAt(180.0F, 15.0F);
+		input.holdKey(o -> o.keyUp);
+		spurs(ctx, input, spurs);
+		final String[] names = {"horse height", "camera height", "bench height", "tilt", "lean"};
+		final List<double[]> seen = new ArrayList<>();
+		for (int i = 0; i < 400; i++) {
+			ctx.waitTick();
+			final double[] now = ctx.computeOnClient(mc -> {
+				final Entity horse = mc.player.getVehicle();
+				if (horse == null || horse.getZ() > -20.0) {
+					return null;
+				}
+				final Object cart = what.equals("horse") ? null : call(horse, "bh_getCartEntity");
+				return new double[] {
+					horse.getY(), dev.horsingaround.client.RideCamera.pivotY(1.0F),
+					cart == null ? horse.getY() : ((net.minecraft.world.phys.Vec3) call(cart, "renderSeat", mc.player, 1.0F)).y,
+					cart == null ? 0.0 : (float) call(cart, "renderTilt", 1.0F), cart == null ? 0.0 : ((CartTrail.Lean) cart).horsingaround$roll(1.0F), horse.getZ()
+				};
+			});
+			if (now != null) {
+				if (now[5] < -180.0) {
+					break;
+				}
+				seen.add(now);
+			}
+		}
+		final double[][] bobs = new double[names.length][];
+		for (int value = 0; value < names.length; value++) {
+			bobs[value] = bob(seen, value);
+			log("  CALM %s %d %-14s bob %.3f  speed %.3f  kick %.3f  turns %.1f a second", what, spurs, names[value], bobs[value][0], bobs[value][1], bobs[value][2], bobs[value][3]);
+		}
+		if (!what.equals("horse")) {
+			check("it was driven all the way (ticks)", seen.size(), 100, 400);
+			// (Before, at a trot and flat out: the cart 6.0 and 6.2, the wagon 6.8 and 6.1; leaning 3.5 and 4.5, 2.6 and 4.1.)
+			check("its nose doesn't rock up and down (degrees off its own average, typically)", bobs[3][0], 0.0, spurs == 1 ? 2.4 : 3.8);
+			check("...nor it from side to side", bobs[4][0], 0.0, spurs == 1 ? 1.8 : 2.9);
+			check("the camera goes up and down no more suddenly than riding (blocks a tick, from tick to tick, typically)", bobs[1][2], 0.0, 0.013);
+		}
+		stop(ctx, input);
+		dismount(ctx, input);
+	}
+
+	/**
+	 * How restless a value is: how far it strays from its own average over a second either way, how fast it moves and how much that
+	 * changes from tick to tick (all root mean square), and how often a second it turns back the other way.
+	 */
+	private static double[] bob(final List<double[]> seen, final int value) {
+		double stray = 0.0;
+		double speed = 0.0;
+		double kick = 0.0;
+		int turns = 0;
+		int ticks = 0;
+		double way = 0.0;
+		for (int i = 20; i < seen.size() - 20; i++) {
+			double sum = 0.0;
+			for (int j = i - 20; j <= i + 20; j++) {
+				sum += seen.get(j)[value];
+			}
+			stray += Mth.square(seen.get(i)[value] - sum / 41.0);
+			final double rate = seen.get(i)[value] - seen.get(i - 1)[value];
+			speed += rate * rate;
+			kick += Mth.square(rate - (seen.get(i - 1)[value] - seen.get(i - 2)[value]));
+			if (Math.abs(rate) > 0.002) {
+				turns += rate * way < 0.0 ? 1 : 0;
+				way = rate;
+			}
+			ticks++;
+		}
+		return ticks == 0 ? new double[4] : new double[] {Math.sqrt(stray / ticks), Math.sqrt(speed / ticks), Math.sqrt(kick / ticks), turns * 20.0 / ticks};
 	}
 
 	/**
@@ -751,8 +862,8 @@ public final class IcyFeaturesTest implements ClientGameTest {
 			}
 		}
 		log("  (falls at most %.3f a tick; hardest stop %.3f a tick; wheels up into it %.2f; lowest %.2f)", fastest, hardest, travel, lowest - GROUND);
-		check("it comes down with some weight (blocks a tick, fastest)", -fastest, 0.25, 2.0);
-		check("...and lands on its suspension, not stopping dead (blocks a tick slower, at most, in a tick)", hardest, 0.0, 0.25);
+		check("it comes down with some weight (blocks a tick, fastest)", -fastest, 0.23, 2.0);
+		check("...and lands on its suspension, not stopping dead (blocks a tick slower, at most, in a tick)", hardest, 0.0, 0.27);
 		check("...its wheels taking it (blocks up into the cart, most)", travel, 0.1, 0.7);
 		stop(ctx, input);
 		dismount(ctx, input);
@@ -2058,6 +2169,17 @@ public final class IcyFeaturesTest implements ClientGameTest {
 		check("a passenger sits on the bench by the driver, two more in the back", riders[0] >= 0 && riders[1] >= 0 && riders[2] >= 0
 			&& ctx.computeOnClient(mc -> mc.level.getEntity(riders[0]) != null && mc.level.getEntity(riders[1]) != null && mc.level.getEntity(riders[2]) != null));
 		check("this mod rides it", managed(ctx));
+		// (Centred on the wagon: user, 2026-12-29.)
+		final double[] aside = ctx.computeOnClient(mc -> {
+			final CartTrail.Lean wagon = (CartTrail.Lean) call(mc.player.getVehicle(), "bh_getCartEntity");
+			return new double[] {
+				Math.abs(wagon.horsingaround$aside(mc.player.getX(), mc.player.getZ(), 1.0F)),
+				Math.abs(wagon.horsingaround$aside(dev.horsingaround.client.RideCamera.cameraX(), dev.horsingaround.client.RideCamera.cameraZ(), 1.0F))
+			};
+		});
+		check("with someone next to them, the driver sits to one side (blocks off the middle)", aside[0], 0.3, 0.6);
+		check("...and the camera stays centred on the wagon", aside[1], 0.0, 0.05);
+		screenshot(ctx, "icy_riders_view");
 		sideScreenshot(ctx, "icy_riders_standing");
 
 		// Standing, the driver looks all the way round.

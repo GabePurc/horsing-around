@@ -915,6 +915,8 @@ public final class RideTuning {
 	 * up blocks and of a jump's takeoff, without falling far behind.
 	 */
 	public static final float CAMERA_HEIGHT_SMOOTHING = 0.6F;
+	/** On a cart, further back, slower: driving is relaxing (user, 2026-12-29). */
+	public static final float CAMERA_CART_HEIGHT_SMOOTHING = 0.3F;
 	/** Further than this from the rider (a teleport), the camera's height jumps straight there. */
 	public static final double CAMERA_HEIGHT_SNAP = 4.0;
 	/**
@@ -1097,6 +1099,18 @@ public final class RideTuning {
 	static final double CART_AVERAGE_PER_SPEED = 4.0;
 	static final double CART_AVERAGE_LEAST = 0.5;
 	static final double CART_AVERAGE_MOST = 2.5;
+	/**
+	 * Driving is relaxing (user, 2026-12-29): over rolling ground that alone still rocked it to and fro. So it eases towards the
+	 * ground averaged over a longer stretch, CART_WIDE_PER_SPEED and at most CART_WIDE_MOST, but never CART_WIDE_OFF blocks off the
+	 * short one, so a steep hill it takes as it comes; and by CART_WIDE_SHEER less for each block over one the ground goes up or
+	 * down at once, a cliff or a hole.
+	 */
+	static final double CART_WIDE_PER_SPEED = 20.0;
+	static final double CART_WIDE_MOST = 7.0;
+	static final double CART_WIDE_OFF = 0.5;
+	static final double CART_WIDE_SHEER = 1.0;
+	/** (It takes the body at most this far below where the wheels roll.) */
+	static final double CART_WIDE_SINK = 0.5;
 	static final double CART_PACE_EASE = 0.1;
 	static final float CART_TILT_MAX = 42.0F;
 	static final float CART_ROLL_MAX = 20.0F;

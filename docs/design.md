@@ -131,11 +131,11 @@ On this mod's setting, the default:
   the fourth stays in the air and the cart leans only slightly towards it; two a block below the other two lean it all the
   way. Rises and drops along the cart roll as if they had ramps on, up to two blocks, so it doesn't fly up a ledge (user).
   The body never goes into the ground, and a wheel over a deep drop doesn't drag it down (user). On water it floats, whatever its horse does.
-  The third-person view backs off so all of a wagon is in view (user).
-- A cart has weight, not a rigid link or a float (user, 2026-11-06). Each corner rides on suspension: with nothing under it, it
+  The third-person view backs off so all of a wagon is in view, centred on it (user).
+- A cart has weight, not rigid or afloat (user, 2026-11-06). Each corner rides on suspension: with nothing under it, it
   falls at a horse's gravity; landing, it compresses and settles, the wheel going up into the cart. The body follows the ground
-  averaged along the cart, over more of it the faster it goes, so it rides over hills at speed instead of hopping at each block
-  (user); the wheels take each block. The horse comes up against
+  averaged along the cart, over more of it the faster it goes: driving is relaxing (user, 2026-12-29), no rocking over
+  rolling ground; the wheels take each block. The horse meets
   the shafts softly, and they give a little as it pulls or slows. The cart stands further back by the horse's size, so the
   rider isn't in its hindquarters (user). The shafts swing and stretch to stay on the horse whatever the cart does (user).
 - The stagecoach (user) rides the same way on its four wide wheels, the second horse going over the ground as the

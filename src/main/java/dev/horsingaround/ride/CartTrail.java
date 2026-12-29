@@ -40,6 +40,11 @@ import static dev.horsingaround.ride.RideTuning.CART_WHEEL_BUMP;
 import static dev.horsingaround.ride.RideTuning.CART_WHEEL_DROOP;
 import static dev.horsingaround.ride.RideTuning.CART_WHEEL_STEP;
 import static dev.horsingaround.ride.RideTuning.CART_WHEEL_TRAVEL_EASE;
+import static dev.horsingaround.ride.RideTuning.CART_WIDE_MOST;
+import static dev.horsingaround.ride.RideTuning.CART_WIDE_OFF;
+import static dev.horsingaround.ride.RideTuning.CART_WIDE_PER_SPEED;
+import static dev.horsingaround.ride.RideTuning.CART_WIDE_SHEER;
+import static dev.horsingaround.ride.RideTuning.CART_WIDE_SINK;
 
 import java.util.Arrays;
 import net.minecraft.core.BlockPos;
@@ -156,6 +161,9 @@ public final class CartTrail {
 		/** How far above where its driver is the driver is drawn, blocks. */
 		float horsingaround$seatRise(float partialTick);
 
+		/** How far left of the line down the middle of it (x, z) is, blocks: where someone on one side of its bench sits. */
+		double horsingaround$aside(double x, double z, float partialTick);
+
 		/** Whether a wall or anything else too tall to roll over stands right behind it. */
 		boolean horsingaround$blockedBehind();
 	}
@@ -205,6 +213,8 @@ public final class CartTrail {
 		private double changeSmooth;
 		/** What a walk along the ground (see {@link #walk}) added up, and the ramp a wheel has from either way. */
 		private double walked;
+		private double walkedWide;
+		private double sheer;
 		private double ramp;
 		private double lastX;
 		private double lastZ;
@@ -442,7 +452,8 @@ public final class CartTrail {
 		final double up = Math.max(Math.min(axle.needNow, CART_REST_RISE), Math.min(axle.needSoon, CART_BED_RISE));
 		if (up > 0.0) {
 			axle.y += up;
-			for (int i = wagon ? FRONT_LEFT : REAR_LEFT; i <= REAR_RIGHT; i++) {
+			// (A two-wheeled cart's front with it, or its nose would jerk down each time.)
+			for (int i = FRONT_LEFT; i <= REAR_RIGHT; i++) {
 				axle.corner[i] += up;
 				// (So it goes on coming up, instead of being pushed up again and again.)
 				axle.cornerRate[i] = Math.max(axle.cornerRate[i], up * 0.5);
@@ -612,7 +623,7 @@ public final class CartTrail {
 	}
 
 	/**
-	 * Looks at the ground around (x, z), along the cart: what's right under it, its average over the stretch for this pace (into
+	 * Looks at the ground around (x, z), along the cart: what's right under it, its average over the stretches for this pace (into
 	 * {@code surface}), and the ramp on it for a wheel there (into {@code ramp}).
 	 */
 	private static void look(
@@ -622,20 +633,29 @@ public final class CartTrail {
 		axle.under[corner] = under;
 		final double start = Double.isNaN(under) ? from : under == Double.NEGATIVE_INFINITY ? hitchY - 3.0 : under;
 		final double stretch = Mth.clamp(axle.pace * CART_AVERAGE_PER_SPEED, CART_AVERAGE_LEAST, CART_AVERAGE_MOST);
-		final double ahead = walk(axle, level, x, z, alongX, alongZ, from, hitchY, stretch, start);
+		final double wide = Mth.clamp(axle.pace * CART_WIDE_PER_SPEED, CART_AVERAGE_LEAST, CART_WIDE_MOST);
+		final double ahead = walk(axle, level, x, z, alongX, alongZ, from, hitchY, stretch, wide, start);
 		final double sum = axle.walked;
-		axle.ramp = Math.max(ahead, walk(axle, level, x, z, -alongX, -alongZ, from, hitchY, stretch, start));
-		axle.surface[corner] = (sum + axle.walked) / (2.0 * stretch);
+		final double sumWide = axle.walkedWide;
+		final double sheer = axle.sheer;
+		axle.ramp = Math.max(ahead, walk(axle, level, x, z, -alongX, -alongZ, from, hitchY, stretch, wide, start));
+		final double near = (sum + axle.walked) / (2.0 * stretch);
+		final double off = (sumWide + axle.walkedWide) / (2.0 * wide) - near;
+		final double share = Math.max(0.0, 1.0 - (sheer + axle.sheer) * CART_WIDE_SHEER) / Math.cbrt(1.0 + Math.pow(Math.abs(off) / CART_WIDE_OFF, 3.0));
+		// (Over a crest that would have it sink in: no lower than this under where the wheel rolls, which has no edges either.)
+		final double rolls = Math.max(Double.isNaN(under) ? Double.NEGATIVE_INFINITY : under, axle.ramp);
+		axle.surface[corner] = Math.max(near + off * share, Math.min(near, rolls - CART_WIDE_SINK));
 	}
 
 	/**
 	 * Walks along the ground one way from (x, z), block by block. Returns the ramp on it there: how high the ground ahead holds a
-	 * wheel at (x, z), lower by CART_RAMP_SLOPE for each block it is away (negative infinity if nothing does). Into {@code walked},
-	 * the height of the ground added up over the first {@code stretch} blocks, starting at {@code start}.
+	 * wheel at (x, z), lower by CART_RAMP_SLOPE for each block it is away (negative infinity if nothing does). Into {@code walked}
+	 * and {@code walkedWide}, the height of the ground added up over the first {@code stretch} and {@code wide} blocks, starting at {@code start}.
+	 * Into {@code sheer}, how much of it goes up or down over a block at once, counting less the further off.
 	 */
 	private static double walk(
 		final Axle axle, final Level level, final double x, final double z, final double alongX, final double alongZ, final double from, final double hitchY,
-		final double stretch, final double start
+		final double stretch, final double wide, final double start
 	) {
 		int bx = Mth.floor(x);
 		int bz = Mth.floor(z);
@@ -647,9 +667,11 @@ public final class CartTrail {
 		double toZ = alongZ == 0.0 ? Double.MAX_VALUE : (alongZ > 0.0 ? bz + 1.0 - z : z - bz) * perZ;
 		double best = Double.NEGATIVE_INFINITY;
 		double sum = 0.0;
+		double sumWide = 0.0;
+		double sheer = 0.0;
 		double at = 0.0;
 		double height = start;
-		final double furthest = Math.max(stretch, CART_RAMP_REACH);
+		final double furthest = Math.max(wide, CART_RAMP_REACH);
 		while (true) {
 			final double away;
 			if (toX < toZ) {
@@ -661,15 +683,16 @@ public final class CartTrail {
 				bz += stepZ;
 				toZ += perZ;
 			}
-			final double end = Math.min(away, stretch);
-			if (end > at) {
-				sum += height * (end - at);
-				at = end;
-			}
+			sum += height * Math.max(Math.min(away, stretch) - at, 0.0);
+			sumWide += height * Math.max(Math.min(away, wide) - at, 0.0);
+			at = away;
 			if (away >= furthest) {
 				axle.walked = sum;
+				axle.walkedWide = sumWide;
+				axle.sheer = sheer;
 				return best;
 			}
+			final double last = height;
 			final double top = ground(level, axle, bx, bz, from, hitchY);
 			if (top == Double.NEGATIVE_INFINITY) {
 				height = hitchY - 3.0;
@@ -679,6 +702,7 @@ public final class CartTrail {
 					best = Math.max(best, top - away * CART_RAMP_SLOPE);
 				}
 			}
+			sheer += Math.max(Math.abs(height - last) - 1.0, 0.0) * Math.max(1.0 - away / wide, 0.0);
 		}
 	}
 
