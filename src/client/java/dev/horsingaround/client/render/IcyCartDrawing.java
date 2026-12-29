@@ -2,13 +2,9 @@ package dev.horsingaround.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.horsingaround.ride.CartTrail;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
-import java.lang.reflect.Field;
-import java.util.Optional;
-import net.minecraft.client.Minecraft;
+import dev.horsingaround.ride.IcyCompat;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
@@ -16,13 +12,34 @@ import org.jspecify.annotations.Nullable;
  * Icy's carts as drawn, behind a horse this mod rides. Its wheel animation jolts the cart's body and bed up and down a
  * fixed amount several times a second, more the faster it goes, and its riders with them; here the cart goes only where
  * its wheels put it (user: "smooth them out fully"), each wheel turning by how far it really rolled, backwards too, and
- * riding on its own suspension. It also leans over (CartTrail). Render thread only. These reach into Icy's mod and GeckoLib, and miss quietly if they change.
+ * riding on its own suspension. It also leans over (CartTrail). Render thread only. The hooks into Icy's model
+ * (mixin/icy, from its 2.5) miss quietly if it changes.
  */
 public final class IcyCartDrawing {
-	/** Bones the wheel animation moves, Icy's small cart's and its wagon's: all to be still, the wheels moving on their own. */
+	/** The bones of one cart for a frame (Icy's BonePose), and how far over it leans, degrees. */
+	public interface Pose {
+		@Nullable Bone horsingaround$bone(String name);
+
+		float horsingaround$roll();
+
+		void horsingaround$roll(float degrees);
+	}
+
+	/** One of them: its numbers, by SCALE_Z, ROT_X, ROT_Y (radians) and MOVE_Y (pixels). */
+	public interface Bone {
+		void horsingaround$set(int number, float value);
+	}
+
+	private static final int SCALE_Z = 2;
+	private static final int ROT_X = 3;
+	private static final int ROT_Y = 4;
+	private static final int MOVE_Y = 7;
+	/** Bones the wheel animation moves, on each of Icy's carts: all to be still, the wheels moving on their own. */
 	private static final String[] STILL = {"cart", "cartbody", "cart body", "sides", "axle", "wheels", "back axle", "front axle", "backwheels", "front wheels"};
-	/** The wheels, by CartTrail's FRONT_LEFT..REAR_RIGHT: in both models 2 and 3 are the rear pair, the wagon's 4 and 5 its front (the odd one on the left). */
+	private static final String[] COACH_STILL = {"cart", "body"};
+	/** The wheels, by CartTrail's FRONT_LEFT..REAR_RIGHT: on both carts 2 and 3 are the rear pair, the wagon's 4 and 5 its front (the odd one on the left). */
 	private static final String[] WHEELS = {"wheel5", "wheel4", "wheel3", "wheel2"};
+	private static final String[] COACH_WHEELS = {"wheel_front_left", "wheel_front_right", "wheel_back_left", "wheel_back_right"};
 	private static final int PIXELS = 16;
 	/**
 	 * What's hitched to the horse, in Icy's models (pixels, up and behind the cart's origin): the bone, its hinge's height and
@@ -31,100 +48,52 @@ public final class IcyCartDrawing {
 	 */
 	private static final String[] SHAFTS = {"Horseleatherbrace", "leather holder", "wooden sides"};
 	private static final float[][] SHAFT_AT = {{19.85F, 17.25F, 19.5F, -3.0F}, {24.0F, 17.0F, 24.5F, -3.0F}, {11.0F, 17.5F, 16.0F, -6.0F}};
+	private static final String[] COACH_SHAFTS = {"shafts", "traces"};
+	private static final float[][] COACH_SHAFT_AT = {{9.0F, 27.0F, 16.0F, -6.0F}, {23.0F, 18.5F, 22.0F, -2.5F}};
 	private static final float SHAFT_STRETCH_LEAST = 0.7F;
 	private static final float SHAFT_STRETCH_MOST = 3.0F;
-	/** How far a shaft's end has been short of where it should be on the horse since last reset (blocks, for tests). */
+	/** How far a shaft's end has been short of where it should be on the horse since last reset, and how many carts were posed (for tests). */
 	public static double shaftMiss;
+	public static int posed;
 	private static final Quaternionf LEAN = new Quaternionf();
-
-	private static final MethodHandles.Lookup LOOKUP = MethodHandles.publicLookup();
-	//? if >=1.21.2 {
-	// GeckoLib 5: a frame's bones are snapshots, handed to Icy's renderer before they are drawn.
-	private static final @Nullable Class<?> BONE = find(() -> gecko("animation.state.BoneSnapshot"));
-	/** (Object bones, String) Optional: a bone by name. */
-	private static final @Nullable MethodHandle GET = find(() -> LOOKUP.findVirtual(gecko("renderer.base.BoneSnapshots"), "get", MethodType.methodType(Optional.class, String.class))
-		.asType(MethodType.methodType(Optional.class, Object.class, String.class)));
-	private static final @Nullable MethodHandle SET_Y = setter("setTranslateY");
-	//?} else {
-	/*// GeckoLib 4, before 1.21.2: the model's own bones, found on the renderer's model, which move and turn the same way.
-	private static final @Nullable Class<?> BONE = find(() -> Class.forName("software.bernie.geckolib.cache.object.GeoBone"));
-	private static final @Nullable MethodHandle GET = find(() -> LOOKUP.findVirtual(Class.forName("software.bernie.geckolib.model.GeoModel"), "getBone", MethodType.methodType(Optional.class, String.class))
-		.asType(MethodType.methodType(Optional.class, Object.class, String.class)));
-	private static final @Nullable MethodHandle SET_Y = setter("setPosY");
-	// (Object renderer) Object: the model it draws.
-	private static final @Nullable MethodHandle MODEL = find(() -> LOOKUP.findVirtual(
-		Class.forName("software.bernie.geckolib.renderer.GeoEntityRenderer"), "getGeoModel", MethodType.methodType(Class.forName("software.bernie.geckolib.model.GeoModel"))
-	).asType(MethodType.methodType(Object.class, Object.class)));
-	*///?}
-	private static final @Nullable MethodHandle SET_ROT_X = setter("setRotX");
-	private static final @Nullable MethodHandle SET_ROT_Y = setter("setRotY");
-	private static final @Nullable MethodHandle SET_SCALE_Z = setter("setScaleZ");
-	/** (Object pass) Object: the cart's id, from what Icy's renderer gave the pass. */
-	private static final @Nullable MethodHandle PASS_CART = find(() -> {
-		final Field id = Class.forName("icy.betterhorses.net.client.render.HorseCartRenderer").getDeclaredField("CART_ID");
-		id.setAccessible(true);
-		final Class<?> ticket = gecko("constant.dataticket.DataTicket");
-		final MethodHandle data = LOOKUP.findVirtual(gecko("renderer.base.RenderPassInfo"), "getOrDefaultGeckolibData", MethodType.methodType(Object.class, ticket, Object.class));
-		return MethodHandles.insertArguments(data, 1, id.get(null), -1).asType(MethodType.methodType(Object.class, Object.class));
-	});
 
 	private IcyCartDrawing() {
 	}
 
-	//? if >=1.21.2 {
 	/** Before the bones are drawn: the cart's only move is its wheels turning. */
-	public static void bones(final int id, final Object snapshots) {
-		posed(snapshots, cart(id));
-	}
-	//?} else {
-	/*// The same before 1.21.2, once GeckoLib 4 has animated the model its renderer draws (GeoEntityRendererMixin).
-	public static void bones(final CartTrail.Lean cart, final Object renderer) {
-		if (MODEL != null) {
-			try {
-				posed((Object) MODEL.invokeExact(renderer), cart);
-			} catch (final Throwable e) {
-				// (GeckoLib changed: the cart bounces as Icy's mod has it.)
-			}
+	public static void pose(final CartTrail.Lean cart, final Pose bones, final float partialTick) {
+		posed++;
+		final CartTrail.Shape shape = IcyCompat.cartShape((Entity) cart);
+		final boolean coach = shape == CartTrail.Shape.COACH;
+		for (final String name : coach ? COACH_STILL : STILL) {
+			set(bones, name, 0.0F, 0.0F);
 		}
-	}
-	*///?}
-
-	/** {@code snapshots}: what a bone is looked up in by name, GeckoLib 5's snapshots or GeckoLib 4's model. */
-	private static void posed(final Object snapshots, final CartTrail.@Nullable Lean cart) {
-		if (cart == null || GET == null || SET_Y == null || SET_ROT_X == null || SET_ROT_Y == null || SET_SCALE_Z == null) {
-			return;
+		// (Forward, the top of a wheel goes forward: a negative rotation.)
+		final double turned = -cart.horsingaround$turned(partialTick);
+		final String[] wheels = coach ? COACH_WHEELS : WHEELS;
+		for (int i = 0; i < wheels.length; i++) {
+			final double turn = i < CartTrail.REAR_LEFT ? turned : turned * shape.frontRadius() / shape.rearRadius();
+			set(bones, wheels[i], cart.horsingaround$travel(i, partialTick) * PIXELS, (float) (turn % (Math.PI * 2.0)));
 		}
-		final float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
-		// (Forward, the top of a wheel goes forward: the way GeckoLib's negative rotation turns a bone.)
-		final float turned = (float) -(cart.horsingaround$turned(partialTick) % (Math.PI * 2.0));
-		try {
-			for (final String name : STILL) {
-				pose(snapshots, name, 0.0F, 0.0F);
-			}
-			for (int i = 0; i < WHEELS.length; i++) {
-				pose(snapshots, WHEELS[i], cart.horsingaround$travel(i, partialTick) * PIXELS, turned);
-			}
-			for (int i = 0; i < SHAFTS.length; i++) {
-				shaft(snapshots, SHAFTS[i], SHAFT_AT[i], cart, partialTick);
-			}
-		} catch (final Throwable e) {
-			// (GeckoLib changed: the cart bounces as Icy's mod has it.)
+		final String[] shafts = coach ? COACH_SHAFTS : SHAFTS;
+		for (int i = 0; i < shafts.length; i++) {
+			shaft(bones, shafts[i], coach ? COACH_SHAFT_AT[i] : SHAFT_AT[i], cart, partialTick);
 		}
+		bones.horsingaround$roll(cart.horsingaround$roll(partialTick));
 	}
 
-	private static void pose(final Object snapshots, final String name, final float y, final float rotX) throws Throwable {
-		final Optional<?> bone = (Optional<?>) GET.invokeExact(snapshots, name);
-		if (bone.isPresent()) {
-			final Object snapshot = bone.get();
-			SET_Y.invokeExact(snapshot, y);
-			SET_ROT_X.invokeExact(snapshot, rotX);
+	private static void set(final Pose bones, final String name, final float y, final float rotX) {
+		final Bone bone = bones.horsingaround$bone(name);
+		if (bone != null) {
+			bone.horsingaround$set(MOVE_Y, y);
+			bone.horsingaround$set(ROT_X, rotX);
 		}
 	}
 
 	/** Swings a shaft on its hinge, in the cart's own frame, so its far end is where it is on a level horse straight ahead. */
-	private static void shaft(final Object snapshots, final String name, final float[] at, final CartTrail.Lean cart, final float partialTick) throws Throwable {
-		final Optional<?> bone = (Optional<?>) GET.invokeExact(snapshots, name);
-		if (bone.isEmpty()) {
+	private static void shaft(final Pose bones, final String name, final float[] at, final CartTrail.Lean cart, final float partialTick) {
+		final Bone bone = bones.horsingaround$bone(name);
+		if (bone == null) {
 			return;
 		}
 		final double hingeY = at[0] / PIXELS;
@@ -156,70 +125,17 @@ public final class IcyCartDrawing {
 		final double restLength = Math.sqrt(restY * restY + (endZ - hingeZ) * (endZ - hingeZ));
 		final float stretch = (float) Mth.clamp(length / restLength, SHAFT_STRETCH_LEAST, SHAFT_STRETCH_MOST);
 		shaftMiss = Math.max(shaftMiss, Math.abs(length - restLength * stretch));
-		final Object snapshot = bone.get();
-		SET_Y.invokeExact(snapshot, 0.0F);
-		SET_ROT_X.invokeExact(snapshot, (float) (Math.asin(Mth.clamp(dy / length, -1.0, 1.0)) - Math.asin(restY / restLength)));
-		SET_ROT_Y.invokeExact(snapshot, (float) Mth.atan2(-x, -dz));
-		SET_SCALE_Z.invokeExact(snapshot, stretch);
+		bone.horsingaround$set(MOVE_Y, 0.0F);
+		bone.horsingaround$set(ROT_X, (float) (Math.asin(Mth.clamp(dy / length, -1.0, 1.0)) - Math.asin(restY / restLength)));
+		bone.horsingaround$set(ROT_Y, (float) Mth.atan2(-x, -dz));
+		bone.horsingaround$set(SCALE_Z, stretch);
 	}
 
-	/** Once Icy's renderer has turned and tilted the cart (its +x now to the cart's right, +z behind): the lean over. */
-	public static void lean(final Object pass, final PoseStack poseStack) {
-		if (PASS_CART == null) {
-			return;
-		}
-		try {
-			lean(cart((Integer) (Object) PASS_CART.invokeExact(pass)), poseStack, Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true));
-		} catch (final Throwable e) {
-			// (GeckoLib or Icy's mod changed: it doesn't lean.)
-		}
-	}
-
-	//? if <1.21.2 {
-	/*// The same before 1.21.2, where GeckoLib 4 hands over the cart itself.
-	public static void lean(final net.minecraft.world.entity.Entity cart, final PoseStack poseStack, final float partialTick) {
-		lean(cart instanceof CartTrail.Lean rolling && rolling.horsingaround$rolling() ? rolling : null, poseStack, partialTick);
-	}
-	*///?}
-
-	private static void lean(final CartTrail.@Nullable Lean cart, final PoseStack poseStack, final float partialTick) {
-		final float roll = cart == null ? 0.0F : cart.horsingaround$roll(partialTick);
+	/** The lean over, about the cart's long axis. */
+	public static void lean(final Pose bones, final PoseStack poseStack) {
+		final float roll = bones.horsingaround$roll();
 		if (roll != 0.0F) {
 			poseStack.rotateAround(LEAN.rotationZ(-roll * Mth.DEG_TO_RAD), 0.0F, 0.0F, 0.0F);
-		}
-	}
-
-	private static CartTrail.@Nullable Lean cart(final int id) {
-		final net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
-		return level != null && id >= 0 && level.getEntity(id) instanceof CartTrail.Lean cart && cart.horsingaround$rolling() ? cart : null;
-	}
-
-	private static @Nullable MethodHandle setter(final String name) {
-		return find(() -> {
-			// (GeckoLib 5's give the snapshot back; GeckoLib 4's give nothing.)
-			return MethodHandles.dropReturn(LOOKUP.unreflect(BONE.getMethod(name, float.class))).asType(MethodType.methodType(void.class, Object.class, float.class));
-		});
-	}
-
-	/** One of GeckoLib 5's classes: in a package of its own from 26.1, in its author's before (1.21.11). */
-	private static Class<?> gecko(final String name) throws ClassNotFoundException {
-		try {
-			return Class.forName("com.geckolib." + name);
-		} catch (final ClassNotFoundException e) {
-			return Class.forName("software.bernie.geckolib." + name);
-		}
-	}
-
-	/** A lookup into Icy's mod or GeckoLib, which may throw if they changed. */
-	private interface Find<T> {
-		T find() throws ReflectiveOperationException;
-	}
-
-	private static <T> @Nullable T find(final Find<T> lookup) {
-		try {
-			return lookup.find();
-		} catch (final ReflectiveOperationException | RuntimeException | LinkageError e) {
-			return null;
 		}
 	}
 }

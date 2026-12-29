@@ -64,7 +64,7 @@ def icyMods = withIcy ? project.icy_mods.split(',').collect { "maven.modrinth:${
 // -PspatialGui: Spatial GUI and the YACL it needs (spatial_gui_mods) in this version's dev runs, for its client test
 // (-Ptests=spatialgui), on the newer loader they ask for. 26.3's runs in the spatialgui compat pack.
 def spatialGuiMods = project.hasProperty("spatialGui") && project.hasProperty("spatial_gui_mods") ? project.spatial_gui_mods.split(',').collect { "maven.modrinth:${it.trim()}" } : []
-// (Loom leaves out the plain libraries a mod carries in its jar, such as GeckoLib 4's maths or YACL's parsers: the game gets
+// (Loom leaves out the plain libraries a mod carries in its jar, such as Icy's Library or YACL's parsers: the game gets
 // them unpacked.)
 def icyLibs = layout.buildDirectory.dir("smoke-icy-libs")
 def unpackIcyLibs = tasks.register("unpackIcyLibs", Sync) {
