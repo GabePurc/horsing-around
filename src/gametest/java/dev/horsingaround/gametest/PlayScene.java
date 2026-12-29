@@ -2,6 +2,7 @@ package dev.horsingaround.gametest;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -33,6 +34,7 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 public final class PlayScene implements ClientModInitializer {
 	private static final String ICY = "icys-better-horses:";
 	private static final String TAG = "play_scene";
+	private static final String MATE_TAG = "play_scene_mate";
 	/** The world's name (play runs delete it on launch) and seed. */
 	private static final String WORLD = "Scene";
 	private static final long SEED = 8675309L;
@@ -41,10 +43,10 @@ public final class PlayScene implements ClientModInitializer {
 	private static final int START_Z = 1452;
 	private static final float START_YAW = 180.0F;
 
-	/** A scene: the horse to ride, the saddle it wears, and whether it pulls one of Icy's carts. */
-	private record Scene(String horse, String saddle, boolean cart) {
+	/** A scene: the horse to ride, the saddle it wears, and whether it pulls one of Icy's carts: their stagecoach, with a second horse. */
+	private record Scene(String horse, String saddle, boolean cart, boolean coach) {
 		static Scene icy(final String breed, final boolean cart) {
-			return new Scene(ICY + breed, ICY + "upgraded_saddle", cart);
+			return new Scene(ICY + breed, ICY + "upgraded_saddle", cart, false);
 		}
 	}
 
@@ -62,9 +64,10 @@ public final class PlayScene implements ClientModInitializer {
 		this.scene = switch (name) {
 			case "cart" -> Scene.icy("american_paint_horse", true);
 			case "wagon" -> Scene.icy("belgian_horse", true);
+			case "coach" -> new Scene(ICY + "belgian_horse", ICY + "upgraded_saddle", true, true);
 			case "horse" -> Scene.icy("american_paint_horse", false);
 			// (The game's own horse, for a pack without Icy's Better Horses.)
-			case "saddled" -> new Scene("minecraft:horse", "minecraft:saddle", false);
+			case "saddled" -> new Scene("minecraft:horse", "minecraft:saddle", false, false);
 			default -> null;
 		};
 		if (this.scene != null) {
@@ -151,22 +154,38 @@ public final class PlayScene implements ClientModInitializer {
 			command(server, String.format(Locale.ROOT, "setblock %d %d %d minecraft:%s", beside.getX(), top, beside.getZ(), blocks[i]));
 		}
 		command(server, String.format(Locale.ROOT, "summon %s %d.5 %d %d.5 {Rotation:[180f,0f],NoAI:1b,equipment:{saddle:{id:\"%s\",count:1}},Tags:[\"%s\"]}", this.scene.horse, near.getX(), y, near.getZ(), this.scene.saddle, TAG));
+		if (this.scene.coach) {
+			command(server, String.format(Locale.ROOT, "summon %s %d.5 %d %d.5 {Rotation:[180f,0f],Tags:[\"%s\"]}", this.scene.horse, near.getX() + 1, y, near.getZ(), MATE_TAG));
+		}
 	}
 
 	/** On the server's thread: the horse is the player's, and in its gear. */
 	private void gearUp(final MinecraftServer server) {
 		final ServerLevel level = server.overworld();
-		final AbstractHorse horse = level.getEntities(EntityTypeTest.forClass(AbstractHorse.class), candidate -> candidate.entityTags().contains(TAG)).getFirst();
+		final AbstractHorse horse = tagged(level, TAG);
 		horse.tameWithName(server.getPlayerList().getPlayers().getFirst());
 		if (this.scene.cart) {
 			try {
 				final int slot = ((Enum<?>) Class.forName("icy.betterhorses.net.inventory.GearSlot").getField("STABILIZER").get(null)).ordinal();
 				final SimpleContainer gear = (SimpleContainer) horse.getClass().getMethod("bh_getGearContainer").invoke(horse);
-				gear.setItem(slot, new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(ICY + "horse_cart_gear"))));
+				final ItemStack cart = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(ICY + "horse_cart_gear")));
+				if (this.scene.coach) {
+					final AbstractHorse mate = tagged(level, MATE_TAG);
+					mate.tameWithName(server.getPlayerList().getPlayers().getFirst());
+					final Class<?> type = Class.forName("icy.betterhorses.net.entity.CartType");
+					final Class<?> item = Class.forName("icy.betterhorses.net.item.HorseCartItem");
+					item.getMethod("setType", ItemStack.class, type).invoke(null, cart, type.getField("COACH").get(null));
+					item.getMethod("setPartner", ItemStack.class, UUID.class).invoke(null, cart, mate.getUUID());
+				}
+				gear.setItem(slot, cart);
 			} catch (final ReflectiveOperationException e) {
 				throw new IllegalStateException("Icy's gear changed", e);
 			}
 		}
+	}
+
+	private static AbstractHorse tagged(final ServerLevel level, final String tag) {
+		return level.getEntities(EntityTypeTest.forClass(AbstractHorse.class), candidate -> candidate.entityTags().contains(tag)).getFirst();
 	}
 
 	private static void command(final MinecraftServer server, final String command) {
