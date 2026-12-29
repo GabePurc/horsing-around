@@ -34,9 +34,9 @@ public abstract class HorseCombatMixin {
 		return RideStateHolder.managedRide(horse) == null ? slowdown : 0.0;
 	}
 
-	//? if <1.21 {
+	//? if <26 {
 	/*// Here Icy's takes the horse's pace from where it was a tick ago, so a tick in which no move came from the rider's
-	// client (all the time, on a server) starts the run-up over. Take it over a few ticks. (From 1.21 the game keeps it.)
+	// client (all the time, on a server) starts the run-up over. Take it over a few ticks. (From 26, Icy's goes by the pace the game keeps.)
 	@org.spongepowered.asm.mixin.injection.ModifyVariable(method = "tick", at = @At("STORE"), ordinal = 0)
 	private net.minecraft.world.phys.Vec3 horsingaround$steadyPace(final net.minecraft.world.phys.Vec3 moved, @Local(argsOnly = true) final AbstractHorse horse) {
 		final dev.horsingaround.ride.RideState ride = RideStateHolder.managedRide(horse);

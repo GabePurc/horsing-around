@@ -212,7 +212,12 @@ public final class MountsTest implements ClientGameTest {
 			final double travelled = startZ - ctx.computeOnClient(mc -> mc.player.getVehicle() == null ? startZ : mc.player.getVehicle().getZ());
 			if (id.equals("skeleton_horse")) {
 				sideScreenshot(ctx, "mount_skeleton_horse_underwater");
-				check("skeleton horse stays on the bottom (highest feet above the floor, blocks)", highest - GROUND, -0.1, 1.0);
+				if (IcyCompat.LOADED) {
+					// (Icy's puts its own skeleton horse in its place, and has all its breeds float.)
+					check("Icy's skeleton horse floats up to swim (lowest feet above the floor, blocks)", lowest - GROUND, 1.0, 4.0);
+				} else {
+					check("skeleton horse stays on the bottom (highest feet above the floor, blocks)", highest - GROUND, -0.1, 1.0);
+				}
 				check("skeleton horse keeps going underwater (blocks in 4 s)", travelled, 6.0, 60.0);
 			} else {
 				check("horse floats up to swim (lowest feet above the floor, blocks)", lowest - GROUND, 1.0, 4.0);

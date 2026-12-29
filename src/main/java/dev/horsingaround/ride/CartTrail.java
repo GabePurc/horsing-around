@@ -15,6 +15,7 @@ import static dev.horsingaround.ride.RideTuning.CART_BED_SIDE;
 import static dev.horsingaround.ride.RideTuning.CART_BEHIND_LEAST;
 import static dev.horsingaround.ride.RideTuning.CART_BEHIND_LESS;
 import static dev.horsingaround.ride.RideTuning.CART_BEHIND_SCALE;
+import static dev.horsingaround.ride.RideTuning.CART_COACH_ROLL;
 import static dev.horsingaround.ride.RideTuning.CART_DAMPER;
 import static dev.horsingaround.ride.RideTuning.CART_DRAFT;
 import static dev.horsingaround.ride.RideTuning.CART_DAMPER_GROUND;
@@ -64,11 +65,31 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * the shafts give a little as the horse pulls it on or slows.
  */
 public final class CartTrail {
-	/** Where a wheel's middle is across the cart, and how big it is, as Icy's models are built. */
-	private static final double WHEEL_SIDE = 1.25;
-	private static final double WHEEL_RADIUS = 0.71;
-	/** How far behind the horse's middle Icy's mod has the bench. */
-	private static final double BENCH_BEHIND = 1.4;
+	/**
+	 * How a kind of cart is built, as Icy's models are, in blocks: how far behind its origin its rear and front axles are (0 for no
+	 * front one), how far across its wheels are and how big; its bed, that must clear the ground (how far across, where it starts and
+	 * how far it goes past the rear axle, how high above the wheels' feet); how far it leans over, degrees; how far behind its origin
+	 * its bench is; and how far to the side of the horse its origin is.
+	 */
+	public record Shape(
+		double rear, double front, double side, double frontRadius, double rearRadius, double bedSide, double bedFront, double bedPast, double bedClear, float roll,
+		double bench, double lateral
+	) {
+		public static final Shape SMALL = new Shape(2.375, 0.0, 1.25, 0.71, 0.71, CART_BED_SIDE, CART_BED_FRONT, CART_BED_PAST, CART_BED_CLEAR, CART_ROLL_MAX, 1.4, 0.0);
+		public static final Shape WAGON = new Shape(3.9375, 1.8125, 1.25, 0.71, 0.71, CART_BED_SIDE, CART_BED_FRONT, CART_BED_PAST, CART_BED_CLEAR, CART_ROLL_MAX, 1.4, 0.0);
+		/** (Between its two horses, half a block beside the one that is ridden.) */
+		public static final Shape COACH = new Shape(6.90625, 1.78125, 1.875, 0.71, 1.02, 1.5, 1.85, 0.4, 1.0, CART_COACH_ROLL, 2.45, -0.5);
+
+		public boolean fourWheeled() {
+			return this.front > 0.0;
+		}
+
+		/** How far apart in height the two wheels of an axle can be with the cart leaned as far as it goes. */
+		double acrossReach() {
+			return 2.0 * this.side * Mth.sin(this.roll * Mth.DEG_TO_RAD);
+		}
+	}
+
 	public static final int FRONT_LEFT = 0;
 	public static final int FRONT_RIGHT = 1;
 	public static final int REAR_LEFT = 2;
@@ -76,8 +97,7 @@ public final class CartTrail {
 	/** Ticks a cart nobody is riding stays looked at once it stops moving. */
 	private static final int SETTLE_TICKS = 40;
 	private static final double GROUND_EPSILON = 0.01;
-	/** How far apart in height the two wheels of an axle can be with the cart leaned as far as it goes; the two along it, by their distance. */
-	private static final double ACROSS_REACH = 2.0 * WHEEL_SIDE * Math.sin(Math.toRadians(CART_ROLL_MAX));
+	/** How far apart in height the two wheels along a side can be, for each block between them. */
 	private static final double ALONG_REACH = Math.sin(Math.toRadians(CART_TILT_MAX));
 
 	/** While a seat is being worked out to draw it, the partial tick; NaN otherwise. Render thread only. */
@@ -102,6 +122,9 @@ public final class CartTrail {
 
 		/** How far it is drawn above where the horse is. */
 		float horsingaround$rise(float partialTick);
+
+		/** How far it is drawn above where the cart itself is: the same, but for the stagecoach, which is where it's drawn. */
+		float horsingaround$drawnAbove(float partialTick);
 
 		/** How far above the horse, as the horse is drawn: what a wagon's shafts make up, the two-wheeled cart hanging from the hitch. */
 		float horsingaround$belowHitch(float partialTick);
@@ -286,7 +309,7 @@ public final class CartTrail {
 	}
 
 	/** Moves the axle after the hitch, now at (hitchX, hitchZ), and returns the cart's heading (degrees, like an entity's yaw). */
-	public static float follow(final Axle axle, final double hitchX, final double hitchZ, final float horseYaw, final double length) {
+	public static float follow(final Axle axle, final double hitchX, final double hitchZ, final float horseYaw, final double length, final double wheelRadius) {
 		float yaw = horseYaw;
 		final double dx = hitchX - axle.x;
 		final double dz = hitchZ - axle.z;
@@ -307,7 +330,7 @@ public final class CartTrail {
 		axle.giveO = axle.give;
 		if (kept) {
 			final double speed = (x - axle.x) * -Mth.sin(rad) + (z - axle.z) * Mth.cos(rad);
-			axle.turned += speed / WHEEL_RADIUS;
+			axle.turned += speed / wheelRadius;
 			axle.pace += (Math.abs(speed) - axle.pace) * CART_PACE_EASE;
 			axle.changeSmooth += (speed - axle.speed - axle.changeSmooth) * CART_GIVE_SMOOTH;
 			final double wanted = Mth.clamp(axle.changeSmooth * CART_GIVE_GAIN, -CART_GIVE_MAX, CART_GIVE_MAX);
@@ -329,13 +352,15 @@ public final class CartTrail {
 	 * tilt eased from {@code tilt} (degrees, up at the front positive).
 	 *
 	 * @param hitchY where the horse's middle is, as drawn
-	 * @param rear   how far behind the hitch the rear axle is
-	 * @param front  how far behind it a wagon's front axle is; 0 for a two-wheeled cart
+	 * @param shape  how the cart is built
 	 * @param ridden whether anyone rides the horse (else, once everything stops, the wheels stop being looked at)
 	 */
 	public static float lean(
-		final Axle axle, final Level level, final double hitchY, final float yaw, final double rear, final double front, final float tilt, final boolean ridden
+		final Axle axle, final Level level, final double hitchY, final float yaw, final Shape shape, final float tilt, final boolean ridden
 	) {
+		final double rear = shape.rear();
+		final double front = shape.front();
+		final double wheelSide = shape.side();
 		axle.rollO = axle.roll;
 		axle.yO = axle.y;
 		if (!ridden && axle.x == axle.lastX && axle.z == axle.lastZ && hitchY == axle.lastY) {
@@ -349,11 +374,11 @@ public final class CartTrail {
 			axle.lastY = hitchY;
 		}
 		final float rad = yaw * Mth.DEG_TO_RAD;
-		final double sideX = Mth.cos(rad) * WHEEL_SIDE;
-		final double sideZ = Mth.sin(rad) * WHEEL_SIDE;
+		final double sideX = Mth.cos(rad) * wheelSide;
+		final double sideZ = Mth.sin(rad) * wheelSide;
 		final double alongX = -Mth.sin(rad);
 		final double alongZ = Mth.cos(rad);
-		final boolean wagon = front > 0.0;
+		final boolean wagon = shape.fourWheeled();
 		if (wagon) {
 			final double aheadX = alongX * (rear - front);
 			final double aheadZ = alongZ * (rear - front);
@@ -364,7 +389,7 @@ public final class CartTrail {
 		wheel(axle, REAR_RIGHT, level, axle.x - sideX, axle.z - sideZ, hitchY, alongX, alongZ);
 		// What the ground would hold it at, and each corner rides on that with the weight it has. A two-wheeled cart's front
 		// goes by the ground under the horse, not the horse: it would shake with every step the horse takes.
-		hold(axle, wagon, rear - front);
+		hold(axle, wagon, rear - front, shape.acrossReach());
 		if (wagon) {
 			level(axle.held, axle.plane);
 		} else {
@@ -388,7 +413,7 @@ public final class CartTrail {
 			across = (axle.corner[REAR_LEFT] - axle.corner[REAR_RIGHT]) * 0.5;
 		}
 		final float tilted = Mth.clamp((float) (pitch * Mth.RAD_TO_DEG), -CART_TILT_MAX, CART_TILT_MAX);
-		axle.roll = Mth.clamp((float) (Mth.atan2(across, WHEEL_SIDE) * Mth.RAD_TO_DEG), -CART_ROLL_MAX, CART_ROLL_MAX);
+		axle.roll = Mth.clamp((float) (Mth.atan2(across, wheelSide) * Mth.RAD_TO_DEG), -shape.roll(), shape.roll());
 		// Its height where its origin is, from its axles by their middle, whatever the tilt.
 		final double restsAt = wagon ? (axle.corner[0] + axle.corner[1] + axle.corner[2] + axle.corner[3]) * 0.25 : rearAt;
 		axle.y = restsAt + (wagon ? (rear + front) * 0.5 : rear) * Mth.sin(tilted * Mth.DEG_TO_RAD);
@@ -400,18 +425,18 @@ public final class CartTrail {
 		axle.needSoon = 0.0;
 		for (int i = wagon ? FRONT_LEFT : REAR_LEFT; i <= REAR_RIGHT; i++) {
 			if (!Double.isNaN(axle.under[i]) && axle.under[i] != Double.NEGATIVE_INFINITY) {
-				rest(axle, axle.under[i], i < REAR_LEFT ? front : rear, i % 2 == 0 ? WHEEL_SIDE : -WHEEL_SIDE, CART_WHEEL_BUMP, restTilt, restRoll, true);
+				rest(axle, axle.under[i], i < REAR_LEFT ? front : rear, i % 2 == 0 ? wheelSide : -wheelSide, CART_WHEEL_BUMP, restTilt, restRoll, true);
 			}
 		}
 		for (int spot = 0; spot < 5; spot++) {
-			final double z = spot < 2 ? CART_BED_FRONT : spot < 4 ? rear + CART_BED_PAST : (CART_BED_FRONT + rear + CART_BED_PAST) * 0.5;
-			final double side = spot == 4 ? 0.0 : spot % 2 == 0 ? CART_BED_SIDE : -CART_BED_SIDE;
+			final double z = spot < 2 ? shape.bedFront() : spot < 4 ? rear + shape.bedPast() : (shape.bedFront() + rear + shape.bedPast()) * 0.5;
+			final double side = spot == 4 ? 0.0 : spot % 2 == 0 ? shape.bedSide() : -shape.bedSide();
 			final double ground = ground(
 				level, axle, Mth.floor(axle.x + alongX * (rear - z) + Mth.cos(rad) * side), Mth.floor(axle.z + alongZ * (rear - z) + Mth.sin(rad) * side),
 				axle.y - z * restTilt + side * restRoll, hitchY
 			);
 			if (!Double.isNaN(ground) && ground != Double.NEGATIVE_INFINITY) {
-				rest(axle, ground, z, side, CART_BED_CLEAR, restTilt, restRoll, false);
+				rest(axle, ground, z, side, shape.bedClear(), restTilt, restRoll, false);
 			}
 		}
 		final double up = Math.max(Math.min(axle.needNow, CART_REST_RISE), Math.min(axle.needSoon, CART_BED_RISE));
@@ -431,7 +456,7 @@ public final class CartTrail {
 		final double origin = axle.y;
 		System.arraycopy(axle.travel, 0, axle.travelO, 0, 4);
 		for (int i = wagon ? FRONT_LEFT : REAR_LEFT; i <= REAR_RIGHT; i++) {
-			final double body = origin - (i < REAR_LEFT ? front : rear) * sinTilt + (i % 2 == 0 ? WHEEL_SIDE : -WHEEL_SIDE) * sinRoll;
+			final double body = origin - (i < REAR_LEFT ? front : rear) * sinTilt + (i % 2 == 0 ? wheelSide : -wheelSide) * sinRoll;
 			final float wanted = (float) Mth.clamp(axle.wheel[i] - body, -CART_WHEEL_DROOP, CART_WHEEL_BUMP);
 			axle.travel[i] += (wanted - axle.travel[i]) * CART_WHEEL_TRAVEL_EASE;
 			axle.off[i] = (float) (body + axle.travel[i] - axle.wheel[i]);
@@ -443,11 +468,11 @@ public final class CartTrail {
 	 * What the wheels can hold of the body: one further below the others than the cart can lean or tilt is as far below as it can.
 	 * So a wheel over a deep drop doesn't drag the cart down until the wheels still on the ground are pushed into it.
 	 */
-	private static void hold(final Axle axle, final boolean wagon, final double wheelbase) {
+	private static void hold(final Axle axle, final boolean wagon, final double wheelbase, final double across) {
 		System.arraycopy(axle.surface, 0, axle.held, 0, 4);
-		holdPair(axle.held, REAR_LEFT, REAR_RIGHT, ACROSS_REACH);
+		holdPair(axle.held, REAR_LEFT, REAR_RIGHT, across);
 		if (wagon) {
-			holdPair(axle.held, FRONT_LEFT, FRONT_RIGHT, ACROSS_REACH);
+			holdPair(axle.held, FRONT_LEFT, FRONT_RIGHT, across);
 			holdPair(axle.held, FRONT_LEFT, REAR_LEFT, wheelbase * ALONG_REACH);
 			holdPair(axle.held, FRONT_RIGHT, REAR_RIGHT, wheelbase * ALONG_REACH);
 		}
@@ -522,8 +547,8 @@ public final class CartTrail {
 	 * How far towards the horse (0..1) the driver has to sit for their eyes to be out of the blocks, behind it on a cart heading
 	 * {@code yaw}: a cart goes through walls, and its bench with it.
 	 */
-	public static float seatPull(final Axle axle, final Entity horse, final Entity driver, final float yaw) {
-		final double bench = BENCH_BEHIND + axle.behind();
+	public static float seatPull(final Axle axle, final Shape shape, final Entity horse, final Entity driver, final float yaw) {
+		final double bench = shape.bench() + axle.behind();
 		final double dx = Mth.sin(yaw * Mth.DEG_TO_RAD) * bench;
 		final double dz = -Mth.cos(yaw * Mth.DEG_TO_RAD) * bench;
 		final double half = driver.getBbWidth() * 0.4;

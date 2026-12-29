@@ -97,7 +97,7 @@ most players run the plain model.
 `gradle/compat.gradle`). Results: `build/run/compat/<pack>/`.
 `-PcompatSections`, `-PcompatTests` change what runs. Play with a pack: `./gradlew playCompat<Pack>`,
 with worlds kept in `build/run/play/<pack>/`. Icy's boots onto a horse pulling a cart, Spatial GUI onto
-a saddled one (`-Pscene=wagon`, `horse`, `saddled`, or `none`; `-PsceneCheck=1` shoots and quits).
+a saddled one (`-Pscene=wagon`, `coach`, `horse`, `saddled`, or `none`; `-PsceneCheck=1` shoots and quits).
 
 The `icys` pack rides an American Paint (`TestHorse`) through the horse tests, which must pass as on a vanilla horse;
 `MountsTest` also checks a Friesian under both riding styles and the breeds' traits. `IcyFeaturesTest` (`-PcompatTests=icy`) rides Icy's gear on

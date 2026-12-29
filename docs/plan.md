@@ -22,26 +22,27 @@ features need the user's OK (see `AGENTS.md`); each feel change ends with the us
 - The store gallery (`build/run/clientGameTest/gallery/`) may still need doing: ask the user.
 - Only 26.3 has been played by the user; see the list in `porting.md`.
 - Emotes (Emotecraft) and Better Combat attack animations on horseback: our rider pose runs after other mods' player-model
-  hooks, so check they still play if players report otherwise.
+  hooks; check if players report otherwise.
 
 ## Flaky or tight checks
 
 Each needs a look: a real fault, or a limit to set from the stride.
 
-- "All three mob riders still mounted": the skeleton ended up on foot in 3 of 20 runs, once even 8 blocks apart behind glass, so
-  probably not the spear.
+- "All three mob riders still mounted": the skeleton ended up on foot in 3 of 20 runs, once even behind glass, so probably not
+  the spear.
 - "Trotting up a slope of full blocks": median 0.116-0.135 against 0.12 in Icy's (its trot lifts the hooves higher), failing over
   half of runs; 0.096-0.133 without, failing 2 of 28. Its "never far above": 0.94-0.98 against 1.0; 1.20.2, 1.20.4 up to 1.005.
   Walking up, before 1.21.4: 0.110-0.121; up stair blocks, the 90th percentile 0.224-0.253 against 0.25.
 - The animation pack trampled 0 of 4 chickens (once in 200).
 - 1.20.1: the drawn horse bumps on a landing (0.37 against 0.3): PR 204.
 - A game hung closing a world (26.2, once): client and server wait on each other (`ThreadingImpl`).
+- 1.21.1-neoforge's game died joining a world, no crash report (0xC0000409, once in 3).
 - Icy's "up a 1-block step at a walk", no hoof in the step: -0.081 to -0.091 against -0.08 in a quarter of runs.
 - The nautilus in a pack rides little at times (limit 0.4): 0.54 in the horses pack; in Icy's 0.945 or 2.258, the low one more
   often on the frame clock; about 3.7 with no pack.
 - Icy's cart "room", "the rider's seat is well clear of the horse's hindquarters": a different breed's seat 0.4-1.5 instead of
   1.9-2.1 in 3 of 16 runs; perhaps read before the rider settles.
-- "Galloping at a 9-block drop, healthy": no health lost (target 0.5-1) once each in Icy's, 26.2-neoforge and 26.3-forge.
+- "Galloping at a 9-block drop, healthy": no health lost, once each in Icy's, 26.2-neoforge, 26.3-forge.
 - The legs' blend into their pose in the air (`AirLegs`) isn't tested: making it snap fails no check.
 
 ## Known issues

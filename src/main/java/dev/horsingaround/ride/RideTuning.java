@@ -901,6 +901,9 @@ public final class RideTuning {
 	public static final float CAMERA_WAGON_RAISE = 1.5F;
 	public static final float CAMERA_WAGON_BACK = 7.0F;
 	public static final float CAMERA_CART_BACK = 2.0F;
+	/** A stagecoach is longer than a wagon, and over four blocks tall. */
+	public static final float CAMERA_COACH_RAISE = 4.5F;
+	public static final float CAMERA_COACH_BACK = 12.0F;
 	public static float CAMERA_DISTANCE_SCALE = 1.0F;
 	/** Low value = the camera falls behind as the horse speeds up and catches up as it slows. */
 	public static final float CAMERA_DISTANCE_SMOOTHING = 0.08F;
@@ -1097,6 +1100,8 @@ public final class RideTuning {
 	static final double CART_PACE_EASE = 0.1;
 	static final float CART_TILT_MAX = 42.0F;
 	static final float CART_ROLL_MAX = 20.0F;
+	/** (The stagecoach leans little: people stand in it, on a floor Icy's mod has level across.) */
+	static final float CART_COACH_ROLL = 5.0F;
 	/**
 	 * Drawn, each wheel goes up to CART_WHEEL_BUMP blocks up into the cart where the ground is higher than the body has come to,
 	 * and hangs at most CART_WHEEL_DROOP below it, so a wheel over a drop stays in the air (user, 2026-11-06). They take

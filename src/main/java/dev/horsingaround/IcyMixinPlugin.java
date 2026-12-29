@@ -27,15 +27,10 @@ public final class IcyMixinPlugin implements IMixinConfigPlugin {
 		if (!mixinPackage.endsWith(".client.mixin.icy")) {
 			this.mixins = List.of("ArchetypePerksMixin", "BhGearsMixin", "HorseCartEntityMixin", "HorseCombatMixin", "SpeedAbilitiesMixin", "SwimBoostMixin");
 		} else if (MixinEnvironment.getCurrentEnvironment().getSide() != MixinEnvironment.Side.SERVER) {
-			//? if >=1.21.2 {
-			this.mixins = List.of("BhHorseModelMixin", "BhHorseRenderStateAccess", "BhRiderMotionMixin", "EntityRenderDispatcherMixin", "HorseAutodriveControllerMixin", "HorseCartRendererMixin", "HorseGearControllerMixin");
-			//?} else {
-			/*// (Before 1.21.2 Icy's cart is drawn with GeckoLib 4: its bones are reached in GeckoLib's own renderer.)
 			this.mixins = List.of(
-				"BhHorseModelMixin", "BhHorseRenderStateAccess", "BhRiderMotionMixin", "EntityRenderDispatcherMixin", "GeoEntityRendererMixin", "HorseAutodriveControllerMixin", "HorseCartRendererMixin",
-				"HorseGearControllerMixin"
+				"BhHorseModelMixin", "BhHorseRenderStateAccess", "BhRiderMotionMixin", "BonePoseBoneMixin", "BonePoseMixin", "CartAnimationMixin", "EntityRenderDispatcherMixin",
+				"HorseAutodriveControllerMixin", "HorseGearControllerMixin", "RigModelMixin"
 			);
-			*///?}
 		}
 	}
 

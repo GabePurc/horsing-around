@@ -129,6 +129,13 @@ public final class RidePoser {
 			pose.horsingaround$setRide(null);
 			pose.horsingaround$setAirLegs(0.0F, 0.0F);
 			pose.horsingaround$setTail(0.0F);
+			// The second horse of a stagecoach, which Icy's mod draws beside the ridden one, goes over the ground as that one does.
+			final AbstractHorse lead = isHorse && entity instanceof AbstractHorse partner ? IcyCompat.coachLead(partner) : null;
+			if (lead != null) {
+				final RideState ride = ((RideStateHolder) lead).horsingaround$ride();
+				drawHorse(lead, ride, SADDLE.compute(lead, ride, partialTicks), partialTicks);
+				pose.horsingaround$setPose(shiftX, bodyLift, shiftZ, HORSE_ROTATION.x, HORSE_ROTATION.y, HORSE_ROTATION.z, HORSE_ROTATION.w, 0.0F, 0.0F, 0.0F);
+			}
 			return;
 		}
 		final LivingEntity horse = (LivingEntity) holder;

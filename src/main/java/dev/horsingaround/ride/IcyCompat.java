@@ -35,8 +35,6 @@ public final class IcyCompat {
 	/** What Icy's Brick Break smashes. */
 	static final TagKey<net.minecraft.world.level.block.Block> BREAKABLE = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(MOD_ID, "horse_breakable"));
 	private static final MethodHandles.Lookup LOOKUP = MethodHandles.publicLookup();
-	/** (Where Icy's wagon model has its front axle.) */
-	private static final double WAGON_FRONT_AXLE = 1.8125;
 
 	private IcyCompat() {
 	}
@@ -155,28 +153,32 @@ public final class IcyCompat {
 		}
 	}
 
-	/** How far behind the horse's middle one of Icy's carts has its axle, blocks (the small cart's if it can't be read). */
-	public static double cartLength(final Entity cart) {
-		if (Gear.AXLE != null) {
-			try {
-				return (double) Gear.AXLE.invokeExact(cart);
-			} catch (final Throwable e) {
-				// (The small cart's, below.)
-			}
+	/** The horse this mod rides that pulls a stagecoach beside this one, drawn there on the client; null for any other. */
+	public static @Nullable AbstractHorse coachLead(final AbstractHorse horse) {
+		if (!LOADED || Gear.COACH_OF_PARTNER == null || Gear.CART_HORSE == null) {
+			return null;
 		}
-		return 2.375;
+		try {
+			final Object coach = (Object) Gear.COACH_OF_PARTNER.invokeExact(horse);
+			return coach != null && (Entity) Gear.CART_HORSE.invokeExact(coach) instanceof AbstractHorse lead && RideStateHolder.managedRide(lead) != null ? lead : null;
+		} catch (final Throwable e) {
+			return null;
+		}
 	}
 
-	/** How far behind the horse's middle a wagon has its front axle, blocks: 0 for a two-wheeled cart. */
-	public static double cartFrontAxle(final Entity cart) {
-		if (Gear.LARGE != null) {
-			try {
-				return (boolean) Gear.LARGE.invokeExact(cart) ? WAGON_FRONT_AXLE : 0.0;
-			} catch (final Throwable e) {
-				// (Two wheels, below.)
+	/** How one of Icy's carts is built (the small cart's if it can't be read). */
+	public static CartTrail.Shape cartShape(final Entity cart) {
+		try {
+			if (Gear.COACH != null && (boolean) Gear.COACH.invokeExact(cart)) {
+				return CartTrail.Shape.COACH;
 			}
+			if (Gear.LARGE != null && (boolean) Gear.LARGE.invokeExact(cart)) {
+				return CartTrail.Shape.WAGON;
+			}
+		} catch (final Throwable e) {
+			// (The small cart's, below.)
 		}
-		return 0.0;
+		return CartTrail.Shape.SMALL;
 	}
 
 	/** The cart a rider sits in, or that a horse it rides pulls, if any: {@code vehicle} is the cart or the horse. */
@@ -249,7 +251,7 @@ public final class IcyCompat {
 
 	/**
 	 * Icy's gear, looked up the first time it's needed: (Entity) boolean, a cart in the harness slot; a working harness;
-	 * shoes in the hoof slot; () boolean, the shoes' switch; (Entity) double, a cart's axle behind the horse; and
+	 * shoes in the hoof slot; () boolean, the shoes' switch; (Entity) boolean, a wagon, a stagecoach; and
 	 * (Entity) Object, the horse's cart, and (Object) float, its heading as drawn.
 	 */
 	private static final class Gear {
@@ -266,20 +268,10 @@ public final class IcyCompat {
 		});
 		static final @Nullable MethodHandle UNSNAGGED = find(() -> LOOKUP.findStatic(Class.forName("icy.betterhorses.net.feature.breed.SlowBlockImmunity"), "ignoresSlowBlocks", MethodType.methodType(boolean.class, Entity.class)));
 		static final @Nullable MethodHandle HOOVES_ON = find(() -> LOOKUP.findStatic(Class.forName("icy.betterhorses.net.BhConfig"), "hoovesEnabled", MethodType.methodType(boolean.class)));
-		static final @Nullable MethodHandle AXLE = find(() -> {
-			final Class<?> type = Class.forName("icy.betterhorses.net.entity.CartType");
-			return MethodHandles.filterReturnValue(
-				LOOKUP.findVirtual(CART_CLASS, "type", MethodType.methodType(type)),
-				LOOKUP.findVirtual(type, "axleBehind", MethodType.methodType(double.class))
-			).asType(MethodType.methodType(double.class, Entity.class));
-		});
-		static final @Nullable MethodHandle LARGE = find(() -> {
-			final Class<?> type = Class.forName("icy.betterhorses.net.entity.CartType");
-			return MethodHandles.filterReturnValue(
-				LOOKUP.findVirtual(CART_CLASS, "type", MethodType.methodType(type)),
-				LOOKUP.findVirtual(type, "isLarge", MethodType.methodType(boolean.class))
-			).asType(MethodType.methodType(boolean.class, Entity.class));
-		});
+		static final @Nullable MethodHandle COACH_OF_PARTNER = find(() -> LOOKUP.findStatic(CART_CLASS, "clientCoachOfPartner", MethodType.methodType(CART_CLASS, AbstractHorse.class))
+			.asType(MethodType.methodType(Object.class, AbstractHorse.class)));
+		static final @Nullable MethodHandle LARGE = cartIs("isLarge");
+		static final @Nullable MethodHandle COACH = cartIs("isCoach");
 		static final @Nullable MethodHandle CART_ENTITY = find(() -> LOOKUP.findVirtual(HORSE_DATA, "bh_getCartEntity", MethodType.methodType(CART_CLASS))
 			.asType(MethodType.methodType(Object.class, Entity.class)));
 		static final @Nullable MethodHandle CART_YAW = find(() -> MethodHandles.insertArguments(LOOKUP.findVirtual(CART_CLASS, "gluedRenderYaw", MethodType.methodType(float.class, float.class)), 1, 1.0F)
@@ -289,6 +281,16 @@ public final class IcyCompat {
 			.asType(MethodType.methodType(float.class, Object.class, float.class)));
 		static final @Nullable MethodHandle CART_HORSE = find(() -> LOOKUP.findVirtual(CART_CLASS, "boundHorse", MethodType.methodType(AbstractHorse.class))
 			.asType(MethodType.methodType(Entity.class, Object.class)));
+
+		private static @Nullable MethodHandle cartIs(final String question) {
+			return find(() -> {
+				final Class<?> type = Class.forName("icy.betterhorses.net.entity.CartType");
+				return MethodHandles.filterReturnValue(
+					LOOKUP.findVirtual(CART_CLASS, "type", MethodType.methodType(type)),
+					LOOKUP.findVirtual(type, question, MethodType.methodType(boolean.class))
+				).asType(MethodType.methodType(boolean.class, Entity.class));
+			});
+		}
 	}
 
 	/** Icy's API, looked up the first time it's needed (only ever with Icy's mod installed). */

@@ -16,9 +16,9 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Mixin(EntityRenderDispatcher.class)
 public abstract class EntityRenderDispatcherMixin {
-	/** From the hitch to the end of a wagon, whichever way it heads, and its cover's height. */
-	private static final double REACH = 6.0;
-	private static final double HEIGHT = 4.0;
+	/** From the hitch to the end of a stagecoach, whichever way it heads, and its roof's height. */
+	private static final double REACH = 8.5;
+	private static final double HEIGHT = 5.0;
 	private static final double CLOSE = 24.0;
 
 	@ModifyReturnValue(method = "shouldRender", at = @At("RETURN"))
@@ -31,7 +31,7 @@ public abstract class EntityRenderDispatcherMixin {
 		if (!(cart instanceof CartTrail.Lean lean) || !lean.horsingaround$rolling()) {
 			return false;
 		}
-		final double base = cart.getY() + lean.horsingaround$rise(1.0F);
+		final double base = cart.getY() + lean.horsingaround$drawnAbove(1.0F);
 		return frustum.isVisible(new AABB(cart.getX() - REACH, base - 1.0, cart.getZ() - REACH, cart.getX() + REACH, base + HEIGHT, cart.getZ() + REACH));
 	}
 }

@@ -4,6 +4,7 @@ import static dev.horsingaround.ride.RideTuning.*;
 
 import dev.horsingaround.client.compat.CameraMods;
 import dev.horsingaround.client.render.SaddleMotion;
+import dev.horsingaround.ride.CartTrail;
 import dev.horsingaround.ride.IcyCompat;
 import dev.horsingaround.ride.RideState;
 import dev.horsingaround.ride.RideStateHolder;
@@ -102,13 +103,14 @@ public final class RideCamera {
 		}
 
 		final net.minecraft.world.entity.Entity vehicle = player.getVehicle();
-		final dev.horsingaround.ride.CartTrail.Lean pulled = vehicle == null ? null : IcyCompat.cartLean(vehicle);
-		final boolean wagon = pulled instanceof net.minecraft.world.entity.Entity cart && IcyCompat.cartFrontAxle(cart) > 0.0;
-		final float room = wagon ? CAMERA_WAGON_BACK : pulled != null ? CAMERA_CART_BACK : 0.0F;
+		final CartTrail.Lean pulled = vehicle == null ? null : IcyCompat.cartLean(vehicle);
+		final CartTrail.Shape shape = pulled instanceof net.minecraft.world.entity.Entity cart ? IcyCompat.cartShape(cart) : null;
+		final float room = shape == CartTrail.Shape.COACH ? CAMERA_COACH_BACK : shape == CartTrail.Shape.WAGON ? CAMERA_WAGON_BACK : shape != null ? CAMERA_CART_BACK : 0.0F;
+		final float raise = shape == CartTrail.Shape.COACH ? CAMERA_COACH_RAISE : shape == CartTrail.Shape.WAGON ? CAMERA_WAGON_RAISE : 0.0F;
 		distanceO = distance;
 		distance += (Mth.lerp(gallopFraction(s.speed), CAMERA_DISTANCE_STILL, CAMERA_DISTANCE_GALLOP) + room - distance) * CAMERA_DISTANCE_SMOOTHING;
 		wagonRaiseO = wagonRaise;
-		wagonRaise += ((wagon ? CAMERA_WAGON_RAISE : 0.0F) - wagonRaise) * CAMERA_DISTANCE_SMOOTHING;
+		wagonRaise += (raise - wagonRaise) * CAMERA_DISTANCE_SMOOTHING;
 		eyeYO = eyeY;
 		final double eye = player.getEyeY() + seatRise(player, s, 1.0F);
 		if (Math.abs(eye - eyeY) > CAMERA_HEIGHT_SNAP) {
@@ -363,8 +365,8 @@ public final class RideCamera {
 	/** How far the seat is drawn above where it is: over a step, the horse's easing; on the bench of one of Icy's carts, the cart's. */
 	private static float seatRise(final @Nullable LocalPlayer player, final RideState s, final float partialTicks) {
 		final net.minecraft.world.entity.Entity vehicle = player == null ? null : player.getVehicle();
-		final dev.horsingaround.ride.CartTrail.Lean cart = vehicle == null ? null : IcyCompat.cartLean(vehicle);
-		return cart == null ? s.heightOffset(partialTicks) : cart == vehicle ? cart.horsingaround$rise(partialTicks) : cart.horsingaround$seatRise(partialTicks);
+		final CartTrail.Lean cart = vehicle == null ? null : IcyCompat.cartLean(vehicle);
+		return cart == null ? s.heightOffset(partialTicks) : cart == vehicle ? cart.horsingaround$drawnAbove(partialTicks) : cart.horsingaround$seatRise(partialTicks);
 	}
 
 	/** FOV multiplier, 1 below a trot rising to 1 + boost at full gallop. */

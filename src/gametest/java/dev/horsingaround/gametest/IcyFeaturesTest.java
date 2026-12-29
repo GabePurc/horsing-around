@@ -212,6 +212,15 @@ public final class IcyFeaturesTest implements ClientGameTest {
 			if (all || only.contains("changes")) {
 				cartChanges(ctx, input, world);
 			}
+			if (all || only.contains("kinds")) {
+				kinds(ctx, input, world);
+			}
+			// (Last: a coach left behind is solid, and in the way.)
+			if (all || only.contains("coach")) {
+				coach(ctx, input, world);
+				coachHill(ctx, input, world);
+				coachWall(ctx, input, world);
+			}
 
 			section("Log");
 			final List<String> problems = watch.matching("horsingaround", "Exception", "moved wrongly", "moved too quickly", "was expected to be controlling");
@@ -252,7 +261,7 @@ public final class IcyFeaturesTest implements ClientGameTest {
 			board(ctx, world, x);
 			ctx.runOnClient(mc -> LegProbe.arm(true));
 			ctx.waitTicks(5);
-			final double[] room = ctx.computeOnClient(mc -> new double[] {LegProbe.rump, -forwardOf(mc.player.getVehicle(), mc.player), mc.player.getVehicle().getBbWidth(), mc.player.getVehicle().getBbHeight(), IcyCompat.cartFrontAxle((Entity) call(mc.player.getVehicle(), "bh_getCartEntity"))});
+			final double[] room = ctx.computeOnClient(mc -> new double[] {LegProbe.rump, -forwardOf(mc.player.getVehicle(), mc.player), mc.player.getVehicle().getBbWidth(), mc.player.getVehicle().getBbHeight(), IcyCompat.cartShape((Entity) call(mc.player.getVehicle(), "bh_getCartEntity")).front()});
 			ctx.runOnClient(mc -> LegProbe.arm(false));
 			log("  (%s: body ends %.2f behind its middle, the seat %.2f; %.2f wide, %.2f tall)", breed, room[0], room[1], room[2], room[3]);
 			closest = Math.min(closest, room[1] - room[0]);
@@ -926,8 +935,9 @@ public final class IcyFeaturesTest implements ClientGameTest {
 		if (cart == null) {
 			return new double[0];
 		}
-		final double rear = IcyCompat.cartLength((Entity) cart);
-		final double front = IcyCompat.cartFrontAxle((Entity) cart);
+		final CartTrail.Shape shape = IcyCompat.cartShape((Entity) cart);
+		final double rear = shape.rear();
+		final double front = shape.front();
 		final float yaw = (float) call(cart, "gluedRenderYaw", 1.0F) * Mth.DEG_TO_RAD;
 		final float tilt = (float) call(cart, "renderTilt", 1.0F) * Mth.DEG_TO_RAD;
 		final float roll = ((CartTrail.Lean) cart).horsingaround$roll(1.0F) * Mth.DEG_TO_RAD;
@@ -935,7 +945,7 @@ public final class IcyFeaturesTest implements ClientGameTest {
 		final double[] gaps = new double[front > 0.0 ? 4 : 2];
 		for (int i = 0; i < gaps.length; i++) {
 			final double behind = i < 2 ? rear : front;
-			final double left = i % 2 == 0 ? 1.25 : -1.25;
+			final double left = i % 2 == 0 ? shape.side() : -shape.side();
 			final double wx = at.x + Mth.sin(yaw) * behind + Mth.cos(yaw) * left;
 			final double wz = at.z - Mth.cos(yaw) * behind + Mth.sin(yaw) * left;
 			final double wy = at.y - behind * Mth.sin(tilt) + left * Mth.sin(roll) + ((CartTrail.Lean) cart).horsingaround$travel((i < 2 ? CartTrail.REAR_LEFT : CartTrail.FRONT_LEFT) + i % 2, 1.0F);
@@ -951,8 +961,12 @@ public final class IcyFeaturesTest implements ClientGameTest {
 		if (cart == null) {
 			return new double[0];
 		}
-		final double rear = IcyCompat.cartLength((Entity) cart) + 0.9;
-		final double front = 1.0625;
+		final CartTrail.Shape shape = IcyCompat.cartShape((Entity) cart);
+		final boolean coach = shape == CartTrail.Shape.COACH;
+		final double rear = shape.rear() + (coach ? shape.bedPast() : 0.9);
+		final double front = coach ? shape.bedFront() : 1.0625;
+		final double half = coach ? shape.bedSide() : 1.0;
+		final double under = coach ? shape.bedClear() : 0.75;
 		final float yaw = (float) call(cart, "gluedRenderYaw", 1.0F) * Mth.DEG_TO_RAD;
 		final float tilt = (float) call(cart, "renderTilt", 1.0F) * Mth.DEG_TO_RAD;
 		final float roll = ((CartTrail.Lean) cart).horsingaround$roll(1.0F) * Mth.DEG_TO_RAD;
@@ -960,11 +974,15 @@ public final class IcyFeaturesTest implements ClientGameTest {
 		final double[] gaps = new double[5];
 		for (int i = 0; i < 5; i++) {
 			final double behind = i < 2 ? front : i < 4 ? rear : (front + rear) * 0.5;
-			final double left = i == 4 ? 0.0 : i % 2 == 0 ? 1.0 : -1.0;
+			final double left = i == 4 ? 0.0 : i % 2 == 0 ? half : -half;
 			final double px = at.x + Mth.sin(yaw) * behind + Mth.cos(yaw) * left;
 			final double pz = at.z - Mth.cos(yaw) * behind + Mth.sin(yaw) * left;
-			final double py = at.y + 0.75 - behind * Mth.sin(tilt) + left * Mth.sin(roll);
-			gaps[i] = py - groundUnder(mc, px, pz, py);
+			final double py = at.y + under - behind * Mth.sin(tilt) + left * Mth.sin(roll);
+			// (A step whose edge it only grazes, within a twentieth of a block along, isn't one it is in.)
+			final double along = 0.05;
+			gaps[i] = Math.max(
+				py - groundUnder(mc, px - Mth.sin(yaw) * along, pz + Mth.cos(yaw) * along, py), py - groundUnder(mc, px + Mth.sin(yaw) * along, pz - Mth.cos(yaw) * along, py)
+			);
 		}
 		return gaps;
 	}
@@ -1656,7 +1674,7 @@ public final class IcyFeaturesTest implements ClientGameTest {
 			if (cart == null) {
 				return null;
 			}
-			return new double[] {horse.getX(), horse.getZ(), ((LivingEntity) horse).yBodyRot, (float) call(cart, "gluedRenderYaw", 1.0F), IcyCompat.cartLength((Entity) cart) + ((CartTrail.Lean) cart).horsingaround$behind()};
+			return new double[] {horse.getX(), horse.getZ(), ((LivingEntity) horse).yBodyRot, (float) call(cart, "gluedRenderYaw", 1.0F), IcyCompat.cartShape((Entity) cart).rear() + ((CartTrail.Lean) cart).horsingaround$behind()};
 		});
 	}
 
@@ -1780,7 +1798,233 @@ public final class IcyFeaturesTest implements ClientGameTest {
 		check("round a bend it angles off the horse into the turn (degrees, most)", bendAngle, 3.0, 28.5);
 		check("in a hard turn the shafts hold it (degrees off the horse, most)", hardAngle, 10.0, 28.5);
 		check("...and the horse, pulling it round, turns wide (turning radius, blocks, tightest)", circle, widest, 100.0);
-		check("galloping on straight, it lines up behind the horse again (degrees)", last, 0.0, 2.0);
+		// (The stagecoach, three times a cart's length, takes three times as far.)
+		check("galloping on straight, it lines up behind the horse again (degrees)", last, 0.0, "icy_coach".equals(shot) ? 6.0 : 2.0);
+	}
+
+	// ---- Every kind of animal ----
+
+	/** Icy's donkeys, mules, wild horses and undead ride as its breeds do. */
+	private void kinds(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		// (At night: by day the undead burn, and rear as it hurts.)
+		world.getServer().runCommand("time set midnight");
+		for (final String kind : List.of("mammoth_donkey", "large_mule", "giganteus_horse", "medium_skeleton_horse", "large_drowned_horse")) {
+			section("Riding Icy's " + kind);
+			final int x = nextLane();
+			summon(ctx, world, kind, SADDLE, x, GROUND);
+			board(ctx, world, x);
+			input.lookAt(180.0F, 10.0F);
+			check("this mod rides it", managed(ctx));
+			final double gallop = gallopFor(ctx);
+			ticksToGallop(ctx, input);
+			ctx.waitTicks(20);
+			check("gallops at its own top speed (blocks/tick)", averageSpeed(ctx, 10), gallop * 0.85, gallop * 1.15);
+			sideScreenshot(ctx, "icy_kind_" + kind);
+			stop(ctx, input);
+			dismount(ctx, input);
+		}
+		world.getServer().runCommand("time set noon");
+	}
+
+	// ---- The stagecoach ----
+
+	/** Two Belgians and a stagecoach, the first horse boarded; the ids of both. (The second is hitched on the item, as Icy's mod keeps it.) */
+	private int[] hitchCoach(final ClientGameTestContext ctx, final TestSingleplayerContext world, final int x, final boolean pair) {
+		final int id = summon(ctx, world, "belgian_horse", UPGRADED, x, GROUND);
+		world.getServer().runCommand(String.format(Locale.ROOT, "summon %sbelgian_horse %d.5 %d 0.5 {%s,Rotation:[180f,0f],Tags:[\"icy_mate_%d\"]}", ICY, x + 1, GROUND, UPGRADED, x));
+		ctx.waitTicks(3);
+		final int mate = world.getServer().computeOnServer(server -> {
+			final AbstractHorse second = server.overworld().getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(AbstractHorse.class),
+				h -> h.entityTags().contains("icy_mate_" + x)).getFirst();
+			final ItemStack setup = item("horse_cart_gear");
+			coachItem("setType", setup, icyCart("COACH"));
+			if (pair) {
+				coachItem("setPartner", setup, second.getUUID());
+			}
+			gear(horse(server, id), "STABILIZER", setup);
+			return second.getId();
+		});
+		ctx.waitTicks(20);
+		board(ctx, world, x);
+		return new int[] {id, mate};
+	}
+
+	private static Object icyCart(final String type) {
+		try {
+			return Class.forName("icy.betterhorses.net.entity.CartType").getField(type).get(null);
+		} catch (final ReflectiveOperationException e) {
+			throw new IllegalStateException("Icy's cart types are gone", e);
+		}
+	}
+
+	private static void coachItem(final String name, final ItemStack stack, final Object value) {
+		try {
+			for (final Method method : Class.forName("icy.betterhorses.net.item.HorseCartItem").getMethods()) {
+				if (method.getName().equals(name) && method.getParameterCount() == 2) {
+					method.invoke(null, stack, value);
+					return;
+				}
+			}
+			throw new IllegalStateException("Icy's " + name + " is gone");
+		} catch (final ReflectiveOperationException e) {
+			throw new IllegalStateException("Icy's " + name + " failed", e);
+		}
+	}
+
+	/** Icy's stagecoach: it takes two horses, drives like the other carts, and is where it is drawn, for whoever stands in it. */
+	private void coach(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Icy's stagecoach behind one Belgian, then two");
+		final int alone = nextLane();
+		hitchCoach(ctx, world, alone, false);
+		check("this mod rides it", managed(ctx));
+		input.lookAt(180.0F, 10.0F);
+		final double from = ctx.computeOnClient(mc -> mc.player.getVehicle().getZ());
+		input.holdKey(o -> o.keyUp);
+		ctx.waitTicks(40);
+		check("one horse can't pull it (blocks)", Math.abs(ctx.computeOnClient(mc -> mc.player.getVehicle().getZ()) - from), 0.0, 0.1);
+		check("...and doesn't act as if it did (its pace, 0.35 a walk)", ride(ctx, s -> (double) s.speed), 0.0, 0.05);
+		stop(ctx, input);
+		dismount(ctx, input);
+
+		final int x = nextLane();
+		final int[] ids = hitchCoach(ctx, world, x, true);
+		check("a stagecoach is hitched", "COACH".equals(world.getServer().computeOnServer(server -> String.valueOf(call(cartOf(horse(server, ids[0])), "type")))));
+		check("this mod rides the first horse", managed(ctx));
+		check("the rider sits on its bench (blocks behind the horse's middle)", -ctx.computeOnClient(mc -> forwardOf(mc.player.getVehicle(), mc.player)), 2.0, 3.0);
+		sideScreenshot(ctx, "icy_coach_standing");
+		screenshot(ctx, "icy_coach_view");
+		check("on the flat it is level (degrees along)", Math.abs(cartTilt(ctx)), 0.0, 0.01);
+		check("...its wheels on the ground (blocks off, most)", ctx.computeOnClient(mc -> java.util.Arrays.stream(wheelGaps(mc)).map(Math::abs).max().orElse(9.0)), 0.0, 0.01);
+		final double gallop = gallopFor(ctx);
+		ticksToGallop(ctx, input);
+		ctx.waitTicks(20);
+		// (Icy's mod means a pair to go at 0.8 of theirs, but its own gears return before that runs, so its coach goes at the full pace.)
+		check("gallops at Icy's pace for a pair (blocks/tick)", averageSpeed(ctx, 10), gallop * 0.75, gallop * 1.15);
+		sideScreenshot(ctx, "icy_coach_gallop");
+		screenshot(ctx, "icy_coach_gallop_view");
+		bedStaysStill(ctx);
+		double beside = 0.0;
+		double seat = 0.0;
+		for (int i = 0; i < 80; i++) {
+			input.lookAt(180.0F + Math.min(i, 40) * 2.0F, 10.0F);
+			ctx.waitTick();
+			final double[] now = ctx.computeOnClient(mc -> {
+				final Entity horse = mc.player.getVehicle();
+				final Entity cart = (Entity) call(horse, "bh_getCartEntity");
+				final Entity mate = mc.level.getEntity(ids[1]);
+				final net.minecraft.world.phys.Vec3 drawn = (net.minecraft.world.phys.Vec3) call(cart, "gluedRenderPosition", 1.0F);
+				final net.minecraft.world.phys.Vec3 sits = (net.minecraft.world.phys.Vec3) call(cart, "renderSeat", mc.player, 1.0F);
+				// (The bench, from the coach: 2.45 back along it, on its middle.)
+				final double yaw = (float) call(cart, "gluedRenderYaw", 1.0F) * Mth.DEG_TO_RAD;
+				final double off = Math.hypot(sits.x - drawn.x - Math.sin(yaw) * 2.45, sits.z - drawn.z + Math.cos(yaw) * 2.45);
+				return new double[] {mate == null ? 99.0 : mate.distanceTo(horse), off};
+			});
+			beside = Math.max(beside, now[0]);
+			seat = Math.max(seat, now[1]);
+			if (i == 30) {
+				sideScreenshot(ctx, "icy_coach_turn");
+				screenshot(ctx, "icy_coach_turn_view");
+			}
+		}
+		check("round a bend the second horse is beside the first (blocks away, most)", beside, 0.8, 2.5);
+		check("...and its driver on the bench (blocks off it, most)", seat, 0.0, 0.15);
+		followThroughTurn(ctx, input, "icy_coach", 8.0);
+		stop(ctx, input);
+		coachWhereDrawn(ctx, world, ids[0]);
+		dismount(ctx, input);
+	}
+
+	/** Standing again, the coach the server has (its walls and floor, for whoever is in it) is where this client draws it. */
+	private void coachWhereDrawn(final ClientGameTestContext ctx, final TestSingleplayerContext world, final int id) {
+		ctx.waitTicks(20);
+		final net.minecraft.world.phys.Vec3 server = world.getServer().computeOnServer(s -> cartOf(horse(s, id)).position());
+		final net.minecraft.world.phys.Vec3 drawn = ctx.computeOnClient(mc -> (net.minecraft.world.phys.Vec3) call(call(mc.player.getVehicle(), "bh_getCartEntity"), "gluedRenderPosition", 1.0F));
+		check("it is where it's drawn, walls and floor (blocks off)", server.distanceTo(drawn), 0.0, 0.3);
+	}
+
+	/** Up and down steps of a block: its wheels on them, its cabin out of them, and never held up. */
+	private void coachHill(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Icy's stagecoach up and down a hill");
+		final int x = nextLane();
+		for (int step = 0; step < 4; step++) {
+			world.getServer().runCommand(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block", x - 6, GROUND + step, -14 - 4 * step, x + 6, GROUND + step, -66 + 4 * step));
+		}
+		final int[] ids = hitchCoach(ctx, world, x, true);
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		spurs(ctx, input, 1);
+		final Kicks kicks = new Kicks();
+		double wheelIn = 0.0;
+		double bedIn = 0.0;
+		double slowest = 1.0;
+		for (int i = 0; i < 300; i++) {
+			ctx.waitTick();
+			final double[] now = ctx.computeOnClient(mc -> {
+				final Entity horse = mc.player.getVehicle();
+				final Entity cart = (Entity) call(horse, "bh_getCartEntity");
+				final net.minecraft.world.phys.Vec3 drawn = (net.minecraft.world.phys.Vec3) call(cart, "gluedRenderPosition", 1.0F);
+				return new double[] {drawn.y, (float) call(cart, "renderTilt", 1.0F), Math.hypot(horse.getX() - horse.xo, horse.getZ() - horse.zo)};
+			});
+			kicks.add(now[0], now[1], cartRoll(ctx));
+			slowest = i < 60 ? slowest : Math.min(slowest, now[2]);
+			for (final double gap : ctx.computeOnClient(IcyFeaturesTest::wheelGaps)) {
+				wheelIn = Math.max(wheelIn, -gap);
+			}
+			for (final double gap : ctx.computeOnClient(IcyFeaturesTest::bedGaps)) {
+				bedIn = Math.max(bedIn, -gap);
+			}
+			if (i == 90 || i == 200) {
+				sideScreenshot(ctx, "icy_coach_hill_" + i);
+				kicks.skip();
+			}
+		}
+		log("  (kicks: height %.3f, tilt %.2f, lean %.2f)", kicks.most[0], kicks.most[1], kicks.most[2]);
+		check("over the hill and past it (blocks)", -ctx.computeOnClient(mc -> mc.player.getVehicle().getZ()), 75.0, 400.0);
+		check("...never held up (blocks/tick, least)", slowest, 0.08, 1.0);
+		check("...its wheels out of the ground (blocks in, most)", wheelIn, 0.0, 0.6);
+		check("...and its body (blocks in, most)", bedIn, 0.0, 0.4);
+		check("its height changes gradually (blocks a tick, from tick to tick, most)", kicks.most[0], 0.0, 0.2);
+		stop(ctx, input);
+		coachWhereDrawn(ctx, world, ids[0]);
+		dismount(ctx, input);
+	}
+
+	/** The coach is solid: past a wall the horses clear and it doesn't, Icy's mod holds it, and the horses stop pulling, till it's driven off. */
+	private void coachWall(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world) {
+		section("Icy's stagecoach against a wall");
+		final int x = nextLane();
+		// (Its body reaches 1.5 to 2 blocks from its middle, half a block to one side of the first horse, which is under one wide.)
+		world.getServer().runCommand(String.format(Locale.ROOT, "fill %d %d -30 %d %d -24 minecraft:stone", x - 4, GROUND, x - 2, GROUND + 4));
+		world.getServer().runCommand(String.format(Locale.ROOT, "fill %d %d -30 %d %d -24 minecraft:stone", x + 3, GROUND, x + 5, GROUND + 4));
+		hitchCoach(ctx, world, x, true);
+		input.lookAt(180.0F, 10.0F);
+		input.holdKey(o -> o.keyUp);
+		spurs(ctx, input, 1);
+		ctx.waitTicks(180);
+		double jitter = 0.0;
+		double pace = 0.0;
+		double[] was = null;
+		for (int i = 0; i < 40; i++) {
+			ctx.waitTick();
+			final double[] now = ctx.computeOnClient(mc -> new double[] {mc.player.getVehicle().getX(), mc.player.getVehicle().getZ()});
+			jitter = was == null ? 0.0 : Math.max(jitter, Math.hypot(now[0] - was[0], now[1] - was[1]));
+			pace = Math.max(pace, ride(ctx, s -> (double) s.speed));
+			if (i % 10 == 0) {
+				log("  (%.3f %.3f pace %.2f, turned %.1f)", now[0], now[1], ride(ctx, s -> (double) s.speed), ctx.computeOnClient(mc -> (double) mc.player.getVehicle().getYRot()));
+			}
+			was = now;
+		}
+		sideScreenshot(ctx, "icy_coach_wall");
+		log("  (held at z %.2f)", was[1]);
+		check("the wall holds it (blocks along)", was[1], -30.0, -15.0);
+		check("...still (blocks a tick, most)", jitter, 0.0, 0.05);
+		check("...the horses not galloping on the spot (their pace, 0.35 a walk)", pace, 0.0, 0.4);
+		input.releaseKey(o -> o.keyUp);
+		input.holdKey(o -> o.keyDown);
+		ctx.waitTicks(60);
+		input.releaseKey(o -> o.keyDown);
+		check("it backs off again (blocks)", ctx.computeOnClient(mc -> mc.player.getVehicle().getZ()) - was[1], 0.8, 10.0);
+		dismount(ctx, input);
 	}
 
 	// ---- A cart's riders ----

@@ -23,7 +23,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Icy's carts, on both sides: behind a horse this mod rides the cart moves as CartTrail has it, instead of swinging round
  * the horse's middle and tilting as a whole. Icy's mod draws the cart and seats its riders by its heading, tilt and lift,
- * so setting those moves them all; only the lean across is new, drawn by HorseCartRendererMixin and RidePoser.
+ * so setting those moves them all; only the lean across is new, drawn by RigModelMixin and RidePoser. A stagecoach has walls and a
+ * floor to stand on where the entity is, so it is the entity that goes up and down and back; a cart's stays with its horse, and is drawn off it.
  */
 @Pseudo
 @Mixin(targets = "icy.betterhorses.net.entity.HorseCartEntity", remap = false)
@@ -52,6 +53,8 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 
 	@Unique
 	private final CartTrail.Axle horsingaround$axle = new CartTrail.Axle();
+	@Unique
+	private CartTrail.Shape horsingaround$shape = CartTrail.Shape.SMALL;
 	/** (Apart from the axle: the box is made while the entity is being built, before the axle is.) */
 	@Unique
 	private float horsingaround$boxBehind;
@@ -76,23 +79,27 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 			return;
 		}
 		final Entity cart = (Entity) (Object) this;
-		final double length = IcyCompat.cartLength(cart);
-		final double behind = CartTrail.behind(horse);
+		final CartTrail.Shape shape = IcyCompat.cartShape(cart);
+		final boolean coach = shape == CartTrail.Shape.COACH;
+		this.horsingaround$shape = shape;
+		// (A stagecoach's bench is clear of any horse as it is.)
+		final double behind = coach ? 0.0 : CartTrail.behind(horse);
 		this.horsingaround$axle.standBehind(behind);
 		this.horsingaround$boxBehind = (float) behind;
-		this.slackYaw = CartTrail.follow(this.horsingaround$axle, hitch.x, hitch.z, horse.yBodyRot, length + behind);
-		// (Water holds the wheels up as ground does, CartTrail: Icy's own lift onto the water, which went by whether the horse
-		// swam, would come on top. Going by the horse, the cart dropped to the bottom the moment the horse found its feet.)
-		this.lift = 0.0F;
+		this.slackYaw = CartTrail.follow(this.horsingaround$axle, hitch.x, hitch.z, horse.yBodyRot, shape.rear() + behind, shape.frontRadius());
 		this.horsingaround$axle.carryOver(ride, horse.tickCount);
 		this.tilt = CartTrail.lean(
-			this.horsingaround$axle, horse.level(), hitch.y + horsingaround$stepEase(horse, 1.0F), this.slackYaw, length, IcyCompat.cartFrontAxle(cart), this.tiltO,
+			this.horsingaround$axle, horse.level(), hitch.y + horsingaround$stepEase(horse, 1.0F), this.slackYaw, shape, this.tiltO,
 			horse.getControllingPassenger() != null
 		);
+		// (Water holds the wheels up as ground does, CartTrail: Icy's own lift onto the water, which went by whether the horse
+		// swam, would come on top. Going by the horse, the cart dropped to the bottom the moment the horse found its feet.)
+		this.lift = coach ? (float) (this.horsingaround$axle.y(1.0F) - hitch.y) : 0.0F;
 		this.horsingaround$pullO = this.horsingaround$pull;
 		final Entity driver = horse.getControllingPassenger();
-		if (driver != null) {
-			final float wanted = CartTrail.seatPull(this.horsingaround$axle, horse, driver, this.slackYaw);
+		// (Icy's mod stops a stagecoach at walls, so its bench is never in one.)
+		if (driver != null && !coach) {
+			final float wanted = CartTrail.seatPull(this.horsingaround$axle, shape, horse, driver, this.slackYaw);
 			this.horsingaround$pull += Mth.clamp(wanted - this.horsingaround$pull, -RideTuning.CART_SEAT_BACK, RideTuning.CART_SEAT_PULL);
 		} else {
 			this.horsingaround$pull = 0.0F;
@@ -125,10 +132,35 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 		}
 	}
 
+	/** Where Icy's mod puts a stagecoach this tick: as far back as its shafts give and its tilt shortens it. */
+	@ModifyVariable(method = "followHorse", at = @At("STORE"), ordinal = 2, remap = false)
+	private Vec3 horsingaround$coachBehind(final Vec3 next) {
+		if (!horsingaround$coach()) {
+			return next;
+		}
+		final double behind = this.horsingaround$axle.behind();
+		return next.add(Mth.sin(this.slackYaw * Mth.DEG_TO_RAD) * behind, 0.0, -Mth.cos(this.slackYaw * Mth.DEG_TO_RAD) * behind);
+	}
+
+	/** Icy's mod holds a stagecoach at a wall by putting its horse back each tick: the horse has stopped, it doesn't trot on the spot. */
+	@Inject(method = "stopTow", at = @At("HEAD"), remap = false)
+	private void horsingaround$held(final AbstractHorse lead, final CallbackInfo ci) {
+		final RideState ride = RideStateHolder.managedRide(lead);
+		// (Backing off, it has to gather way to pull clear.)
+		if (ride != null && ride.speed > 0.0F) {
+			ride.speed = 0.0F;
+		}
+	}
+
+	@Unique
+	private boolean horsingaround$coach() {
+		return this.horsingaround$shape == CartTrail.Shape.COACH && horsingaround$rolling();
+	}
+
 	/** The cart stands further behind the horse: drawn there... */
 	@ModifyReturnValue(method = "gluedRenderPosition", at = @At("RETURN"), remap = false)
 	private Vec3 horsingaround$drawnBehind(final Vec3 at, final float partialTick) {
-		if (at == null || !horsingaround$rolling()) {
+		if (at == null || !horsingaround$rolling() || horsingaround$coach()) {
 			return at;
 		}
 		final double behind = this.horsingaround$axle.behind(partialTick);
@@ -154,6 +186,9 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 			return seat;
 		}
 		final float rad = yaw * Mth.DEG_TO_RAD;
+		if (horsingaround$coach()) {
+			return horsingaround$coachSeat(horse, seat, rad);
+		}
 		if (!Float.isNaN(CartTrail.drawing) && horse.level().isClientSide()) {
 			// (Being drawn, as far behind as the cart is drawn: a tick's distance apart, the rider shook against it. Its rise is in already, renderLift.)
 			final double behind = this.horsingaround$axle.behind(CartTrail.drawing);
@@ -168,6 +203,26 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 		}
 		this.horsingaround$seatRise = (float) (horsingaround$rise(1.0F) * keep);
 		return new Vec3((seat.x + Mth.sin(rad) * behind) * keep, seat.y + this.horsingaround$seatRise, (seat.z - Mth.cos(rad) * behind) * keep);
+	}
+
+	/**
+	 * A stagecoach's bench, already as high as the coach. It stands beside the horse, square to the horse, while Icy's mod has the
+	 * bench beside it square to the coach: the same with Icy's few degrees between them, half a block off in a tight turn.
+	 */
+	@Unique
+	private Vec3 horsingaround$coachSeat(final AbstractHorse horse, final Vec3 seat, final float rad) {
+		final boolean drawn = !Float.isNaN(CartTrail.drawing) && horse.level().isClientSide();
+		if (!drawn && horse.tickCount != this.horsingaround$seatTick) {
+			this.horsingaround$seatTick = horse.tickCount;
+			this.horsingaround$seatRiseO = this.horsingaround$seatRise;
+			this.horsingaround$seatRise = this.lift;
+		}
+		final double behind = drawn ? this.horsingaround$axle.behind(CartTrail.drawing) : this.horsingaround$axle.behind();
+		final float horseRad = (drawn ? Mth.rotLerp(CartTrail.drawing, horse.yBodyRotO, horse.yBodyRot) : horse.yBodyRot) * Mth.DEG_TO_RAD;
+		final double beside = this.horsingaround$shape.lateral();
+		return seat.add(
+			Mth.sin(rad) * behind + (Mth.cos(horseRad) - Mth.cos(rad)) * beside, 0.0, -Mth.cos(rad) * behind + (Mth.sin(horseRad) - Mth.sin(rad)) * beside
+		);
 	}
 
 	@Override
@@ -195,7 +250,7 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 	/** Icy's mod draws the cart and the seats on it this high above the horse: this mod's rise goes on top of its float. */
 	@ModifyReturnValue(method = "renderLift", at = @At("RETURN"), remap = false)
 	private float horsingaround$drawnLift(final float lift, final float partialTick) {
-		return lift + horsingaround$rise(partialTick);
+		return horsingaround$coach() ? lift : lift + horsingaround$rise(partialTick);
 	}
 
 	@Inject(method = "renderSeat", at = @At("HEAD"), remap = false)
@@ -258,6 +313,11 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 		return Double.isNaN(y)
 			? horsingaround$stepEase(horse, partialTick) - (float) this.horsingaround$axle.behind(partialTick) * Mth.sin(Mth.lerp(partialTick, this.tiltO, this.tilt) * Mth.DEG_TO_RAD)
 			: (float) (y - Mth.lerp(partialTick, horse.yo, horse.getY()));
+	}
+
+	@Override
+	public float horsingaround$drawnAbove(final float partialTick) {
+		return horsingaround$coach() ? 0.0F : horsingaround$rise(partialTick);
 	}
 
 	@Override
