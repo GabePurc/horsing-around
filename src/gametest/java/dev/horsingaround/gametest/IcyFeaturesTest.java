@@ -326,6 +326,10 @@ public final class IcyFeaturesTest implements ClientGameTest {
 		check("its box is where it is drawn, as it was behind the horse (blocks ahead of it)", ctx.computeOnClient(mc -> boxAhead(mc.level.getEntity(uuid))), hitched - 0.05, hitched + 0.05);
 		final net.minecraft.world.phys.Vec3 onClient = ctx.computeOnClient(mc -> mc.level.getEntity(uuid).getBoundingBox().getCenter());
 		check("the server has it there too (blocks apart)", world.getServer().computeOnServer(server -> server.overworld().getEntity(uuid).getBoundingBox().getCenter().distanceTo(onClient)), 0.0, 0.05);
+		// (The game smooths its heading for a few ticks more: the box was made before that had finished, and stayed 60 degrees off.)
+		ctx.runOnClient(mc -> mc.level.getEntity(uuid).setYRot(mc.level.getEntity(uuid).getYRot() - 60.0F));
+		ctx.waitTicks(2);
+		check("its box turns with it (blocks ahead of it)", ctx.computeOnClient(mc -> boxAhead(mc.level.getEntity(uuid))), hitched - 0.05, hitched + 0.05);
 	}
 
 	/** How far ahead of the cart as drawn (client side) the middle of its box is, blocks. */

@@ -61,6 +61,9 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 	/** (Apart from the axle: the box is made while the entity is being built, before the axle is.) */
 	@Unique
 	private float horsingaround$boxBehind;
+	/** The heading its box was last made for, once it stands alone. */
+	@Unique
+	private float horsingaround$boxYaw;
 	/** How far from the bench towards the horse the driver has moved, out of the rock behind it (0..1), and last tick. */
 	@Unique
 	private float horsingaround$pull;
@@ -119,6 +122,12 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 	private void horsingaround$letGo(final CallbackInfo ci) {
 		if (this.horsingaround$axle.placed() && isPlaced()) {
 			horsingaround$standAlone();
+		}
+		final Entity cart = (Entity) (Object) this;
+		// (On the client its heading is still being smoothed when it is let go, and the box goes by the heading.)
+		if (cart.level().isClientSide() && isPlaced() && cart.getYRot() != this.horsingaround$boxYaw) {
+			this.horsingaround$boxYaw = cart.getYRot();
+			cart.setPos(cart.getX(), cart.getY(), cart.getZ());
 		}
 	}
 
