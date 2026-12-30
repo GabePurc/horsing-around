@@ -116,8 +116,9 @@ public final class RideCamera {
 		if (Math.abs(eye - eyeY) > CAMERA_HEIGHT_SNAP) {
 			eyeY = eyeYO = eyeYEase = eye;
 		}
-		eyeYEase += (eye - eyeYEase) * CAMERA_HEIGHT_SMOOTHING;
-		eyeY += (eyeYEase - eyeY) * CAMERA_HEIGHT_SMOOTHING;
+		final float follow = pulled == null ? CAMERA_HEIGHT_SMOOTHING : CAMERA_CART_HEIGHT_SMOOTHING;
+		eyeYEase += (eye - eyeYEase) * follow;
+		eyeY += (eyeYEase - eyeY) * follow;
 
 		// The view eases back to a riding pitch, except over the shoulder or while another camera places the third-person
 		// view (there the pitch is the player's aim), or while the rider aims something (a bow, a spyglass).
@@ -201,9 +202,10 @@ public final class RideCamera {
 
 	/** Eases the third-person framing toward where the setting and the rider's aiming put it. */
 	private static void frame(final LocalPlayer player) {
-		final float side = CAMERA_SIDE;
-		final float raise = side != 0.0F ? SHOULDER_RAISE : 0.0F;
-		final float aim = side != 0.0F && isAiming(player) ? 1.0F : 0.0F;
+		final float raise = CAMERA_SIDE != 0.0F ? SHOULDER_RAISE : 0.0F;
+		final float aim = CAMERA_SIDE != 0.0F && isAiming(player) ? 1.0F : 0.0F;
+		// (On a cart it stays centred on that, but to aim.)
+		final float side = aim == 0.0F && cartOf(player) != null ? 0.0F : CAMERA_SIDE;
 		if (framingFresh) {
 			framingFresh = false;
 			frameSide = side;
@@ -216,6 +218,12 @@ public final class RideCamera {
 		frameSide += (side - frameSide) * k;
 		frameRaise += (raise - frameRaise) * k;
 		frameAim += (aim - frameAim) * k;
+	}
+
+	/** The one of Icy's Better Horses' carts this rider is on, bench or back, if this mod moves it. */
+	private static CartTrail.@Nullable Lean cartOf(final Entity rider) {
+		final Entity vehicle = rider.getVehicle();
+		return vehicle == null ? null : IcyCompat.cartLean(vehicle);
 	}
 
 	/** Drawing a bow or crossbow, readying a trident or spear, looking through a spyglass, or holding a loaded crossbow. */
@@ -244,9 +252,17 @@ public final class RideCamera {
 	 * shoulder), a little up, then back along the view, pulled in by walls (snapping in, easing back out).
 	 */
 	public static void place(final Entity rider, final float partialTicks, final float yaw, final float pitch) {
-		final double px = Mth.lerp(partialTicks, rider.xo, rider.getX());
+		double px = Mth.lerp(partialTicks, rider.xo, rider.getX());
 		final double py = pivotY(partialTicks);
-		final double pz = Mth.lerp(partialTicks, rider.zo, rider.getZ());
+		double pz = Mth.lerp(partialTicks, rider.zo, rider.getZ());
+		final CartTrail.Lean cart = cartOf(rider);
+		if (cart != null) {
+			// (Centred on the cart, whichever side of the bench the rider is on.)
+			final float cartRad = cart.horsingaround$yaw(partialTicks) * Mth.DEG_TO_RAD;
+			final double aside = cart.horsingaround$aside(px, pz, partialTicks);
+			px -= Mth.cos(cartRad) * aside;
+			pz -= Mth.sin(cartRad) * aside;
+		}
 		final float yawRad = yaw * Mth.DEG_TO_RAD;
 		final float pitchRad = pitch * Mth.DEG_TO_RAD;
 		final float back = Mth.lerp(frameAim, distance(partialTicks), SHOULDER_AIM_DISTANCE * CAMERA_DISTANCE_SCALE);

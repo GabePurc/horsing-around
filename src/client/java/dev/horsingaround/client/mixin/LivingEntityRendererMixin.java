@@ -2,10 +2,12 @@ package dev.horsingaround.client.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.horsingaround.client.compat.ShaderShadows;
+import dev.horsingaround.client.render.CartReins;
 import dev.horsingaround.client.render.RidePoseState;
 import dev.horsingaround.client.render.RidePoser;
 //? if <1.21.2
 /*import dev.horsingaround.client.render.LegacyRenderState;*/
+import dev.horsingaround.ride.IcyCompat;
 import dev.horsingaround.ride.RideState;
 //? if >=1.21.9 {
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -19,7 +21,11 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 //? if >=1.21.9
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.entity.LivingEntity;
+//? if <1.21.2
+/*import net.minecraft.world.entity.animal.equine.AbstractHorse;*/
 import org.spongepowered.asm.mixin.Mixin;
+//? if >=1.21.9
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -47,7 +53,7 @@ public abstract class LivingEntityRendererMixin {
 		final LivingEntity entity, final float yaw, final float partialTicks, final PoseStack poseStack, final MultiBufferSource buffers, final int lightCoords,
 		final CallbackInfo ci
 	) {
-		if (RidePoser.holder(entity) == null && !RidePoser.onCart(entity)) {
+		if (RidePoser.holder(entity) == null && !RidePoser.onCart(entity) && !(entity instanceof AbstractHorse partner && IcyCompat.coachLead(partner) != null)) {
 			LegacyRenderState.clear();
 			return;
 		}
@@ -165,8 +171,17 @@ public abstract class LivingEntityRendererMixin {
 		/*final MultiBufferSource buffers, final int lightCoords,*/
 		final CallbackInfo ci
 	) {
-		//? if <1.21.2
-		/*final LivingEntityRenderState state = LegacyRenderState.state();*/
+		//? if <1.21.2 {
+		/*final LivingEntityRenderState state = LegacyRenderState.state();
+		if (IcyCompat.LOADED && entity instanceof AbstractHorse) {
+			CartReins.drawn(poseStack, ((LivingEntityRenderer<?, ?>) (Object) this).getModel());
+		}
+		*///?}
+		//? if >=1.21.9 {
+		if (((RidePoseState) state).horsingaround$reins() != null) {
+			CartReins.drawn(poseStack);
+		}
+		//?}
 		final RideState ride = state == null ? null : ((RidePoseState) state).horsingaround$rideState();
 		// (Not from a shader pack's shadow pass: its pose stack has the sun's view in it.)
 		if (ride != null && !ShaderShadows.drawing()) {
@@ -190,4 +205,26 @@ public abstract class LivingEntityRendererMixin {
 			ride.drawnPoseSet = true;
 		}
 	}
+
+	//? if >=1.21.9 {
+	@Shadow
+	protected net.minecraft.client.model.EntityModel<?> model;
+
+	/** The horse's model is drawn and posed, its leads are next: a cart's reins go to its mouth. */
+	@Inject(
+		method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;submit(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V"
+		)
+	)
+	private void horsingaround$cartReins(
+		final LivingEntityRenderState state, final PoseStack poseStack, final SubmitNodeCollector collector, final CameraRenderState camera, final CallbackInfo ci
+	) {
+		final net.minecraft.world.phys.Vec3[] fists = ((RidePoseState) state).horsingaround$reins();
+		if (fists != null && this.model instanceof CartReins.Mouth mouth) {
+			CartReins.tie(mouth, state, fists, poseStack);
+		}
+	}
+	//?}
 }

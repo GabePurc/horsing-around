@@ -2,6 +2,7 @@ package dev.horsingaround.client.render;
 
 import static dev.horsingaround.ride.RideTuning.*;
 
+import dev.horsingaround.ride.RideState;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
@@ -54,7 +55,14 @@ public final class RiderPose {
 	}
 
 	public static void apply(final HumanoidModel<?> model, final HumanoidRenderState state) {
-		if (!state.isPassenger || !(state instanceof RidePoseState rider) || !rider.horsingaround$isRider()) {
+		if (!state.isPassenger || !(state instanceof RidePoseState rider)) {
+			return;
+		}
+		if (rider.horsingaround$driving() != null) {
+			drive(model, state, rider.horsingaround$driving());
+			return;
+		}
+		if (!rider.horsingaround$isRider()) {
 			return;
 		}
 		final float legPitch = rider.horsingaround$legPitch();
@@ -149,6 +157,37 @@ public final class RiderPose {
 				model.head.yRot += (left ? -SHIELD_HEAD_TURN : SHIELD_HEAD_TURN) * shield;
 			}
 		}
+	}
+
+	/**
+	 * The driver of one of Icy's carts: only the arms, which hold the reins as in the saddle but further forward, over the
+	 * knees (Icy's mod sits the rest of them on the bench). A hand with something else to do leaves both reins to the other.
+	 */
+	private static void drive(final HumanoidModel<?> model, final HumanoidRenderState state, final RideState ride) {
+		final HumanoidArm swingArm = swingArm(state);
+		final boolean whack = swingArm != null && swingType(state) == SwingAnimationType.WHACK;
+		final HumanoidArm usingArm = state.isUsingItem ? (state.useItemHand == InteractionHand.MAIN_HAND ? state.mainArm : state.mainArm.getOpposite()) : null;
+		final HumanoidModel.ArmPose rightPose = armPose(model, state, HumanoidArm.RIGHT);
+		final HumanoidModel.ArmPose leftPose = armPose(model, state, HumanoidArm.LEFT);
+		final boolean bothBusy = rightPose == HumanoidModel.ArmPose.BOW_AND_ARROW || leftPose == HumanoidModel.ArmPose.BOW_AND_ARROW
+			|| rightPose.isTwoHanded() || leftPose.isTwoHanded() || swingArm != null && !whack;
+		if (!bothBusy) {
+			final float swingYaw = whack ? swingYaw(state, swingArm) : 0.0F;
+			final float forward = REINS_ARM_FORWARD - DRIVE_ARM_FORWARD;
+			arm(model, state, HumanoidArm.RIGHT, usingArm, whack && swingArm == HumanoidArm.RIGHT, swingYaw, swingYaw, forward);
+			arm(model, state, HumanoidArm.LEFT, usingArm, whack && swingArm == HumanoidArm.LEFT, swingYaw, swingYaw, forward);
+		}
+		CartReins.hold(
+			ride, model.rightArm, model.leftArm, !bothBusy && holdsRein(state, HumanoidArm.RIGHT, rightPose, usingArm, swingArm),
+			!bothBusy && holdsRein(state, HumanoidArm.LEFT, leftPose, usingArm, swingArm)
+		);
+	}
+
+	private static boolean holdsRein(
+		final HumanoidRenderState state, final HumanoidArm side, final HumanoidModel.ArmPose pose, final @Nullable HumanoidArm usingArm, final @Nullable HumanoidArm swingArm
+	) {
+		return side != usingArm && side != swingArm && (pose == HumanoidModel.ArmPose.EMPTY || pose == HumanoidModel.ArmPose.ITEM)
+			&& (side != state.mainArm || !weapon(held(state, side)));
 	}
 
 	/**

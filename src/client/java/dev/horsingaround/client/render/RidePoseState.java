@@ -6,6 +6,7 @@ import dev.horsingaround.ride.RideState;
 /*import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 *///?}
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -32,6 +33,16 @@ public interface RidePoseState {
 	);
 
 	boolean horsingaround$isRider();
+
+	/** For whoever drives one of Icy's carts, the ride of the horse pulling it (null for anyone else): their hands hold its reins. */
+	void horsingaround$setDriving(@Nullable RideState ride);
+
+	@Nullable RideState horsingaround$driving();
+
+	/** For a horse pulling one, where the driver holds its reins (right, then left; null for any other): see {@link CartReins}. */
+	void horsingaround$setReins(Vec3 @Nullable [] fists);
+
+	Vec3 @Nullable [] horsingaround$reins();
 
 	//? if <1.21.2 {
 	/*// Before 1.21.2 the body's and head's turn reach the renderer as arguments: these say a cart's rider has this mod's too.

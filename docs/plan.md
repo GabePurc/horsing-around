@@ -6,38 +6,38 @@ features need the user's OK (see `AGENTS.md`); each feel change ends with the us
 ## Ideas
 
 - Horse perks and levelling, so a horse you've ridden far beats one tamed yesterday (the README's "What's next").
-- Skid stop and rear when braking hard from a gallop (the one item left from the original scope).
+- Skid stop and rear when braking hard from a gallop.
 - Stumble or throw the rider on a hard crash.
 - Terrain speed: slower on steep slopes, soft blocks and snow; faster on paths.
 - Spook and rear near hostile mobs.
 - Whistle to call your horse; brushing and feeding.
 - Sync gait and stamina to the server, so stamina persists and other clients can see the gait.
-- Gait-specific hoof cadence.
-- Expose the gait to Fresh Animations (an EMF custom variable), if its speed-based legs don't read gaits clearly enough.
+- Hoof cadence by gait.
+- Expose the gait to Fresh Animations (an EMF custom variable), if its legs don't read gaits clearly.
 
 ## To check
 
 - Modrinth (project `Lc7S9t3K`) won't accept the mod (user, 2026-11-03), yet `publish.yml` still uploads there and
   `scripts/store-descriptions.sh` still writes its description. Ask the user whether to drop it.
 - The store gallery (`build/run/clientGameTest/gallery/`) may still need doing: ask the user.
-- Only 26.3 has been played by the user; see the list in `porting.md`.
+- Only 26.3 has been played by the user (`porting.md`).
 - Emotes (Emotecraft) and Better Combat attack animations on horseback: our rider pose runs after other mods' player-model
   hooks; check if players report otherwise.
 
 ## Flaky or tight checks
 
-Each needs a look: a real fault, or a limit to set from the stride.
+Each is a real fault, or a limit to set from the stride.
 
-- "All three mob riders still mounted": the skeleton ended up on foot in 3 of 20 runs, once even behind glass, so probably not
-  the spear.
+- "All three mob riders still mounted": the skeleton ended up on foot in 3 of 20 runs, once behind glass (not the spear?).
 - "Trotting up a slope of full blocks": median 0.116-0.135 against 0.12 in Icy's (its trot lifts the hooves higher), failing over
   half of runs; 0.096-0.133 without, failing 2 of 28. Its "never far above": 0.94-0.98 against 1.0; 1.20.2, 1.20.4 up to 1.005.
   Walking up, before 1.21.4: 0.110-0.121; up stair blocks, the 90th percentile 0.224-0.253 against 0.25.
 - The animation pack trampled 0 of 4 chickens (once in 200).
 - 1.20.1: the drawn horse bumps on a landing (0.37 against 0.3): PR 204.
-- A game hung closing a world (26.2, once): client and server wait on each other (`ThreadingImpl`).
+- A game hung closing a world (26.2, 26.1.2-neoforge, once each): client and server wait on each other (`ThreadingImpl`).
 - 1.21.1-neoforge's game died joining a world, no crash report (0xC0000409, once in 3).
 - Icy's "up a 1-block step at a walk", no hoof in the step: -0.081 to -0.091 against -0.08 in a quarter of runs.
+- Icy's dismount side: -0.51 once, 1.083 in 30 other runs.
 - The nautilus in a pack rides little at times (limit 0.4): 0.54 in the horses pack; in Icy's 0.945 or 2.258, the low one more
   often on the frame clock; about 3.7 with no pack.
 - Icy's cart "room", "the rider's seat is well clear of the horse's hindquarters": a different breed's seat 0.4-1.5 instead of

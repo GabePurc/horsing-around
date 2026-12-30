@@ -2175,7 +2175,8 @@ public final class RideFeelTest implements ClientGameTest {
 		hold(ctx, "spyglass");
 		input.lookAt(180.0F + 70.0F, 10.0F);
 		input.holdKey(o -> o.keyUse);
-		ctx.waitFor(mc -> mc.player.getTicksUsingItem() >= 3, 100);
+		// (Not Enough Animations eases the arm there over some four ticks.)
+		ctx.waitFor(mc -> mc.player.getTicksUsingItem() >= 10, 100);
 		arms = riderArms(ctx);
 		check("spyglass, looking right: the torso is turned too (rad)", arms[6], 0.2, RideTuning.BOW_TWIST_MAX);
 		check("spyglass, looking right: the arm holds it to the eye (yaw off the head's, rad)", Math.abs(arms[1] - (arms[7] - 0.2618F)), 0.0, 0.05);

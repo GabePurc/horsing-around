@@ -126,17 +126,16 @@ On this mod's setting, the default:
   turns on the spot. Over a trot it jumps holes by itself, the cart carried
   across (user); it refuses drops with no way out (`WayOut`). A bench inside rock puts its driver on the horse.
   In a working Glidewing Harness no drop is refused and legs keep still in the air. In horseshoes powder snow is ground.
-- A cart lies on its wheels (user, 2026-11-06): each rolls on the ground under it and the cart leans by them, across too, so a
-  horse's jump doesn't lift it; it tilts at most 42 degrees. Three wheels down,
+- A cart lies on its wheels (user, 2026-11-06): each rolls on the ground under it and the cart leans by them, across too; it tilts at most 42 degrees. Three wheels down,
   the fourth stays in the air and the cart leans only slightly towards it; two a block below the other two lean it all the
   way. Rises and drops along the cart roll as if they had ramps on, up to two blocks, so it doesn't fly up a ledge (user).
   The body never goes into the ground, and a wheel over a deep drop doesn't drag it down (user). On water it floats, whatever its horse does.
-  The third-person view backs off so all of a wagon is in view (user).
-- A cart has weight, not a rigid link or a float (user, 2026-11-06). Each corner rides on suspension: with nothing under it, it
+  The third-person view backs off so all of a wagon is in view, centred on it (user).
+- A cart has weight, not rigid or afloat (user, 2026-11-06). Each corner rides on suspension: with nothing under it, it
   falls at a horse's gravity; landing, it compresses and settles, the wheel going up into the cart. The body follows the ground
-  averaged along the cart, over more of it the faster it goes, so it rides over hills at speed instead of hopping at each block
-  (user); the wheels take each block. The horse comes up against
-  the shafts softly, and they give a little as it pulls or slows. The cart stands further back by the horse's size, so the
+  averaged along the cart, over more of it the faster it goes: driving is relaxing (user, 2026-12-29), no rocking over
+  rolling ground, rising to a step before it gets there; the wheels take each block. The shafts give.
+  The reins stay on the bridle and in the driver's fists (user). The cart stands further back by the horse's size, so the
   rider isn't in its hindquarters (user). The shafts swing and stretch to stay on the horse whatever the cart does (user).
 - The stagecoach (user) rides the same way on its four wide wheels, the second horse going over the ground as the
   first does. People stand in it, so it hardly leans, and its real walls and floor are where it's drawn. Icy's mod stops it at walls.

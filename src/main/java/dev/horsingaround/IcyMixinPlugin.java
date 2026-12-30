@@ -29,6 +29,8 @@ public final class IcyMixinPlugin implements IMixinConfigPlugin {
 		} else if (MixinEnvironment.getCurrentEnvironment().getSide() != MixinEnvironment.Side.SERVER) {
 			this.mixins = List.of(
 				"BhHorseModelMixin", "BhHorseRenderStateAccess", "BhRiderMotionMixin", "BonePoseBoneMixin", "BonePoseMixin", "CartAnimationMixin", "EntityRenderDispatcherMixin",
+				//? if <1.21.2
+				/*"BhCartReinsMixin",*/
 				"HorseAutodriveControllerMixin", "HorseGearControllerMixin", "RigModelMixin"
 			);
 		}

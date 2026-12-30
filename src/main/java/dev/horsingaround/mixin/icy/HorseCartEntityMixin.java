@@ -51,6 +51,9 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 	@Shadow(remap = false)
 	public abstract Vec3 gluedRenderPosition(float partialTick);
 
+	@Shadow(remap = false)
+	public abstract Vec3 renderSeat(Entity passenger, float partialTick);
+
 	@Unique
 	private final CartTrail.Axle horsingaround$axle = new CartTrail.Axle();
 	@Unique
@@ -58,6 +61,9 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 	/** (Apart from the axle: the box is made while the entity is being built, before the axle is.) */
 	@Unique
 	private float horsingaround$boxBehind;
+	/** The heading its box was last made for, once it stands alone. */
+	@Unique
+	private float horsingaround$boxYaw;
 	/** How far from the bench towards the horse the driver has moved, out of the rock behind it (0..1), and last tick. */
 	@Unique
 	private float horsingaround$pull;
@@ -116,6 +122,12 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 	private void horsingaround$letGo(final CallbackInfo ci) {
 		if (this.horsingaround$axle.placed() && isPlaced()) {
 			horsingaround$standAlone();
+		}
+		final Entity cart = (Entity) (Object) this;
+		// (On the client its heading is still being smoothed when it is let go, and the box goes by the heading.)
+		if (cart.level().isClientSide() && isPlaced() && cart.getYRot() != this.horsingaround$boxYaw) {
+			this.horsingaround$boxYaw = cart.getYRot();
+			cart.setPos(cart.getX(), cart.getY(), cart.getZ());
 		}
 	}
 
@@ -223,6 +235,11 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 		return seat.add(
 			Mth.sin(rad) * behind + (Mth.cos(horseRad) - Mth.cos(rad)) * beside, 0.0, -Mth.cos(rad) * behind + (Mth.sin(horseRad) - Mth.sin(rad)) * beside
 		);
+	}
+
+	@Override
+	public Vec3 horsingaround$drawnSeat(final Entity passenger, final float partialTick) {
+		return renderSeat(passenger, partialTick);
 	}
 
 	@Override
@@ -360,6 +377,17 @@ public abstract class HorseCartEntityMixin implements CartTrail.Lean {
 	@Override
 	public double horsingaround$behind() {
 		return this.horsingaround$axle.behind();
+	}
+
+	@Override
+	public double horsingaround$aside(final double x, final double z, final float partialTick) {
+		// (That line goes through a stagecoach itself, and through the horse of any other.)
+		final Entity on = horsingaround$coach() ? (Entity) (Object) this : boundHorse();
+		if (on == null) {
+			return 0.0;
+		}
+		final float yaw = horsingaround$yaw(partialTick) * Mth.DEG_TO_RAD;
+		return (x - Mth.lerp(partialTick, on.xo, on.getX())) * Mth.cos(yaw) + (z - Mth.lerp(partialTick, on.zo, on.getZ())) * Mth.sin(yaw);
 	}
 
 	@Override

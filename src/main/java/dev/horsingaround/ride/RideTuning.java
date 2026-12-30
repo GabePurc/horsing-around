@@ -801,6 +801,9 @@ public final class RideTuning {
 	/** Hands on the reins in front of the saddle: forward reach and inward angle, radians. */
 	public static final float REINS_ARM_FORWARD = 0.55F;
 	public static final float REINS_ARM_INWARD = 0.28F;
+	/** Driving a cart, with the legs out in front: the arms further forward, over the knees, radians, and how long passing the reins to the other hand takes. */
+	public static final float DRIVE_ARM_FORWARD = 0.85F;
+	public static final float REINS_PASS_SECONDS = 0.2F;
 	/**
 	 * A tool or weapon in the main hand (a sword, an axe, a pickaxe, a mace, a trident, a spear, a bow) is held off the
 	 * reins, a little out to the side and ready: the arm forward, out from the body and turned out a little, radians. The
@@ -915,6 +918,8 @@ public final class RideTuning {
 	 * up blocks and of a jump's takeoff, without falling far behind.
 	 */
 	public static final float CAMERA_HEIGHT_SMOOTHING = 0.6F;
+	/** On a cart, further back, slower: driving is relaxing (user, 2026-12-29). */
+	public static final float CAMERA_CART_HEIGHT_SMOOTHING = 0.3F;
 	/** Further than this from the rider (a teleport), the camera's height jumps straight there. */
 	public static final double CAMERA_HEIGHT_SNAP = 4.0;
 	/**
@@ -1097,6 +1102,18 @@ public final class RideTuning {
 	static final double CART_AVERAGE_PER_SPEED = 4.0;
 	static final double CART_AVERAGE_LEAST = 0.5;
 	static final double CART_AVERAGE_MOST = 2.5;
+	/**
+	 * Driving is relaxing (user, 2026-12-29): over rolling ground that alone still rocked it to and fro. So it eases towards the
+	 * ground averaged over a longer stretch, CART_WIDE_PER_SPEED and at most CART_WIDE_MOST, but never CART_WIDE_OFF blocks off the
+	 * short one, so a steep hill it takes as it comes; and by CART_WIDE_SHEER less for each block over one the ground goes up or
+	 * down at once, a cliff or a hole.
+	 */
+	static final double CART_WIDE_PER_SPEED = 20.0;
+	static final double CART_WIDE_MOST = 7.0;
+	static final double CART_WIDE_OFF = 0.5;
+	static final double CART_WIDE_SHEER = 1.0;
+	/** (It takes the body at most this far below where the wheels roll.) */
+	static final double CART_WIDE_SINK = 0.5;
 	static final double CART_PACE_EASE = 0.1;
 	static final float CART_TILT_MAX = 42.0F;
 	static final float CART_ROLL_MAX = 20.0F;
@@ -1122,6 +1139,15 @@ public final class RideTuning {
 	static final double CART_BED_FRONT = 1.0625;
 	static final double CART_BED_PAST = 0.9;
 	static final double CART_BED_RISE = 0.35;
+	/**
+	 * It seldom has to be: from CART_CLIMB_REACH blocks before ground higher than its suspension takes up, it rises evenly, to be
+	 * over it CART_CLIMB_EARLY blocks before it, its speed up easing CART_CLIMB_EASE of the way a tick; a wagon's other axle comes
+	 * CART_CLIMB_WITH as fast, or it would rock.
+	 */
+	static final double CART_CLIMB_REACH = 3.0;
+	static final double CART_CLIMB_EARLY = 0.3;
+	static final double CART_CLIMB_EASE = 0.4;
+	static final double CART_CLIMB_WITH = 0.5;
 	/**
 	 * A wheel rolls over the ground as if every rise and drop along the cart had a ramp on it (user, 2026-11-06), CART_RAMP_SLOPE
 	 * blocks up for each block along, up to CART_RAMP_REACH blocks away: enough for a ramp up two blocks.
