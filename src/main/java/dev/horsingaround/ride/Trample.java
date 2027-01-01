@@ -65,7 +65,13 @@ public final class Trample {
 		if (damage < 0.5F) {
 			return;
 		}
-		final AABB box = horse.getBoundingBox().expandTowards(dx, 0.0, dz).inflate(0.1, 0.0, 0.1);
+		// Over the ground it covered since the last tick, several moves' worth when they come late, and one tick's ahead.
+		final double moved = Math.sqrt(dx * dx + dz * dz);
+		final double ahead = moved > speed ? speed / moved : 1.0;
+		final AABB body = horse.getBoundingBox();
+		final AABB box = new AABB(
+			body.minX - 0.1 + Math.min(-dx, dx * ahead), body.minY, body.minZ - 0.1 + Math.min(-dz, dz * ahead),
+			body.maxX + 0.1 + Math.max(-dx, dx * ahead), body.maxY, body.maxZ + 0.1 + Math.max(-dz, dz * ahead));
 		trampler = rider;
 		final List<Entity> victims = level.getEntities(horse, box, TRAMPLEABLE);
 		trampler = null;

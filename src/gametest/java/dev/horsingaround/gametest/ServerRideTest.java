@@ -238,8 +238,8 @@ public final class ServerRideTest implements ClientGameTest {
 			}
 			return unhurt;
 		});
-		check("galloping tramples chickens in the way (of 4)", hurt, 2, 4);
-		if (hurt < 2) {
+		check("galloping tramples chickens in the way (of 4)", hurt, 4, 4);
+		if (hurt < 4) {
 			log("    what the server saw (its tick:the horse's:where along:pace):%s", seen);
 		}
 		server.runCommand("kill @e[type=minecraft:chicken]");
@@ -326,9 +326,10 @@ public final class ServerRideTest implements ClientGameTest {
 		connection.waitForChunksRender();
 		server.runCommand(String.format(Locale.ROOT, "summon " + TestHorse.TYPE + " %d.5 %d 0.5 {Tame:1b,Rotation:[180f,0f],"
 			+ Versions.saddle() + "," + Versions.attributes("movement_speed", 0.225) + ",Tags:[\"server_test\"]}", x, GROUND));
+		// (At once: left alone even a few ticks, one horse in a hundred sets off somewhere, and gallops in a curve from there.)
 		for (int attempt = 0; attempt < 10 && !ctx.computeOnClient(mc -> mc.player.getVehicle() instanceof AbstractHorse); attempt++) {
-			ctx.waitTicks(5);
 			server.runCommand("ride @p mount @e[type=" + TestHorse.TYPE + ",tag=server_test,limit=1]");
+			ctx.waitTicks(5);
 		}
 		ctx.waitFor(mc -> mc.player.getVehicle() instanceof AbstractHorse);
 		input.lookAt(180.0F, 10.0F);
