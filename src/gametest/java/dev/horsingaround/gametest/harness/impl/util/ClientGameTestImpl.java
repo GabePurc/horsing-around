@@ -53,7 +53,10 @@ public final class ClientGameTestImpl {
 	}
 
 	public static void waitForWorldLoad(ClientGameTestContext context) {
-		for (int i = 0; i < SharedConstants.TICKS_PER_MINUTE; i++) {
+		// A minute of both ticks and real time: the tests' ticks can run far faster, and connecting takes what it takes.
+		long realDeadline = System.nanoTime() + 60_000_000_000L;
+
+		for (int i = 0; i < SharedConstants.TICKS_PER_MINUTE || System.nanoTime() < realDeadline; i++) {
 			if (context.computeOnClient(client -> isExperimentalWarningScreen(client.gui.screen()))) {
 				context.clickScreenButton("gui.yes");
 			}
