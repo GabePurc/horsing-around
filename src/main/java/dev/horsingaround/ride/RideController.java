@@ -626,9 +626,16 @@ public final class RideController {
 		}
 		final Level level = horse.level();
 		final RandomSource random = horse.getRandom();
+		//? if >=26.4 {
+		/*final var stepSound = ground.getSounds(level).stepSound();
+		if (CUT_SOUND_VOLUME > 0.0F && stepSound.isPresent()) {
+			final var step = stepSound.get().value();
+		*///?} else {
 		if (CUT_SOUND_VOLUME > 0.0F) {
+			final var step = ground.getSoundType().getStepSound();
+		//?}
 			level.playLocalSound(
-				horse.getX(), horse.getY(), horse.getZ(), ground.getSoundType().getStepSound(), horse.getSoundSource(), CUT_SOUND_VOLUME, 0.7F + random.nextFloat() * 0.1F, false
+				horse.getX(), horse.getY(), horse.getZ(), step, horse.getSoundSource(), CUT_SOUND_VOLUME, 0.7F + random.nextFloat() * 0.1F, false
 			);
 		}
 		final float yaw = horse.getYRot() * Mth.DEG_TO_RAD;

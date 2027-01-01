@@ -46,6 +46,10 @@ final class HatPaletteWidget extends AbstractWidget {
 
 	@Override
 	protected void extractWidgetRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+		//? if >=26.4 {
+		/*final int mouseX = graphics.mouseX();
+		final int mouseY = graphics.mouseY();
+		*///?}
 		final int gap = this.gap();
 		final int selected = this.selected.getAsInt();
 		for (int i = 0; i < HatColors.PALETTE.length; i++) {

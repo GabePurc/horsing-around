@@ -103,7 +103,7 @@ public abstract class WindowMixin implements WindowHooks {
 	@Unique
 	private int realFramebufferHeight;
 
-	//? if >=26.3 {
+	//? if >=26.3 <26.4 {
 	@Inject(method = "<init>(Lcom/mojang/blaze3d/platform/WindowEventHandler;Lcom/mojang/blaze3d/platform/DisplayData;Ljava/lang/String;ZLjava/lang/String;Lcom/mojang/blaze3d/platform/MonitorManager;Lcom/mojang/renderpearl/api/device/GpuBackend;I)V", at = @At("RETURN"))
 	//?} else
 	/*@Inject(method = "<init>", at = @At("RETURN"))*/
@@ -169,6 +169,10 @@ public abstract class WindowMixin implements WindowHooks {
 		ci.cancel();
 	}
 
+	//? if >=26.4 {
+	/*// (It opens hidden, and reads its real size as it is shown.)
+	@WrapMethod(method = {"setMode", "show"})
+	*///?} else
 	@WrapMethod(method = "setMode")
 	private void wrapSetMode(Operation<Void> original) {
 		int prevWidth = this.width;

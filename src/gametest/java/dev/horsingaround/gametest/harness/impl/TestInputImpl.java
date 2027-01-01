@@ -195,7 +195,9 @@ public final class TestInputImpl implements TestInput {
 
 	private static void pressOrReleaseKey(Minecraft client, InputConstants.Key key, int action) {
 		switch (key.getType()) {
-			//? if >=26.3 {
+			//? if >=26.4 {
+			/*case KEYBOARD -> ((KeyboardHandlerAccessor) client.keyboardHandler).invokeKeyPress(client.getWindow().handle(), action, new KeyEvent(key.getValue(), SDLKeyboard.SDL_GetKeyFromScancode(key.getValue(), (short) 0, false), 0, false));
+			*///?} elif >=26.3 {
 			case KEYBOARD -> ((KeyboardHandlerAccessor) client.keyboardHandler).invokeKeyPress(client.getWindow().handle(), action, new KeyEvent(key.getValue(), SDLKeyboard.SDL_GetKeyFromScancode(key.getValue(), (short) 0, false), 0));
 			//?} elif >=1.21.9 {
 			/*case KEYSYM -> ((KeyboardHandlerAccessor) client.keyboardHandler).invokeKeyPress(client.getWindow().handle(), action, new KeyEvent(key.getValue(), 0, 0));
@@ -367,7 +369,7 @@ public final class TestInputImpl implements TestInput {
 
 		//? if >=26.3 {
 		context.runOnClient(client -> ((MouseHandlerAccessor) client.mouseHandler).invokeOnMove(
-				client.getWindow().handle(), x, y, x - client.mouseHandler.xpos(), y - client.mouseHandler.ypos()
+				client.getWindow().handle(), x, y, x - ((MouseHandlerAccessor) client.mouseHandler).getXpos(), y - ((MouseHandlerAccessor) client.mouseHandler).getYpos()
 		));
 		//?} else
 		/*context.runOnClient(client -> ((MouseHandlerAccessor) client.mouseHandler).invokeOnMove(client.getWindow().handle(), x, y));*/
@@ -378,8 +380,8 @@ public final class TestInputImpl implements TestInput {
 		ThreadingImpl.checkOnGametestThread("moveCursor");
 
 		context.runOnClient(client -> {
-			double newX = client.mouseHandler.xpos() + deltaX;
-			double newY = client.mouseHandler.ypos() + deltaY;
+			double newX = ((MouseHandlerAccessor) client.mouseHandler).getXpos() + deltaX;
+			double newY = ((MouseHandlerAccessor) client.mouseHandler).getYpos() + deltaY;
 			//? if >=26.3 {
 			((MouseHandlerAccessor) client.mouseHandler).invokeOnMove(client.getWindow().handle(), newX, newY, deltaX, deltaY);
 			//?} else

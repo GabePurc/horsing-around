@@ -26,7 +26,7 @@ public final class Tests {
 				}
 			},
 			*///?}
-			//? if >=26.3
+			//? if =26.3
 			new IcyFeaturesTest(), new RealCameraTest(), new GalleryTest(), new StoreMediaTest(),
 			new TestSummary()
 		);

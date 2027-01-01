@@ -27,22 +27,29 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import org.lwjgl.vulkan.VkImageBlit;
 import org.lwjgl.vulkan.VkOffset3D;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 import net.minecraft.client.Minecraft;
 
-import dev.horsingaround.gametest.harness.impl.util.WindowHooks;
-
 @Mixin(targets = "com.mojang.renderpearl.backend.vulkan.VulkanGpuSurface")
 public class VulkanGpuSurfaceMixin {
+	// (The surface's own size, not the window's: after a resize it is a frame behind, and drawing past its edge loses the device.)
+	@Shadow
+	private int swapchainWidth;
+	@Shadow
+	private int swapchainHeight;
+
 	@WrapOperation(method = "blitFromTexture", at = @At(value = "INVOKE", target = "Lorg/lwjgl/vulkan/VkImageBlit$Buffer;dstOffsets(Lorg/lwjgl/vulkan/VkOffset3D$Buffer;)Lorg/lwjgl/vulkan/VkImageBlit$Buffer;"))
 	private VkImageBlit.Buffer blitFrameBuffer(VkImageBlit.Buffer blitRegion, VkOffset3D.Buffer dstOffsets, Operation<VkImageBlit.Buffer> original, @Local(argsOnly = true) GpuTextureView gpuTextureView) {
-		if (gpuTextureView.texture() == Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTexture()) {
-			WindowHooks window = ((WindowHooks) (Object) Minecraft.getInstance().getWindow());
+		// (NeoForge draws its loading screen here before there is a game. An error would leave the picture never handed back: no
+		// frame is drawn again, and Vulkan's memory grows until the computer has none left.)
+		final Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft != null && minecraft.gameRenderer != null && gpuTextureView.texture() == minecraft.gameRenderer.mainRenderTarget().getColorTexture()) {
 			dstOffsets.position(0);
-			dstOffsets.x(0).y(window.fabric_getRealFramebufferHeight()).z(0);
+			dstOffsets.x(0).y(this.swapchainHeight).z(0);
 			dstOffsets.position(1);
-			dstOffsets.x(window.fabric_getRealFramebufferWidth()).y(0).z(1);
+			dstOffsets.x(this.swapchainWidth).y(0).z(1);
 			dstOffsets.position(0);
 		}
 

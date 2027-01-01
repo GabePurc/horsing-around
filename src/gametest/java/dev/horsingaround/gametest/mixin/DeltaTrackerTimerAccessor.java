@@ -1,6 +1,6 @@
 package dev.horsingaround.gametest.mixin;
 
-//? if >=26.3 {
+//? if =26.3 {
 import net.minecraft.client.DeltaTracker;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;

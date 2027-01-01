@@ -3783,23 +3783,32 @@ public final class RideFeelTest implements ClientGameTest {
 		street(ctx, input, world, "2-wide alleys between walls", 10600, 2, "minecraft:stone_bricks", false);
 		street(ctx, input, world, "3-wide streets between fences", 10700, 3, "minecraft:oak_fence", false);
 		street(ctx, input, world, "3-wide streets, a step up and a step down", 10800, 3, "minecraft:stone_bricks", true);
+		street(ctx, input, world, "3-wide streets, turning left", 10900, 3, "minecraft:stone_bricks", false, -1);
 	}
 
 	private void street(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String name, final int x,
 		final int width, final String wall, final boolean steps) {
+		street(ctx, input, world, name, x, width, wall, steps, 1);
+	}
+
+	/** {@code turn} 1: the cross street goes off to the right; -1: to the left, the same streets mirrored about the first. */
+	private void street(final ClientGameTestContext ctx, final TestInput input, final TestSingleplayerContext world, final String name, final int x,
+		final int width, final String wall, final boolean steps, final int turn) {
 		section("Galloping through " + name);
 		final boolean fence = wall.contains("fence");
 		final int top = fence ? -60 : -57;
-		// The streets: north from the start (x .. x + width - 1), east along z -24.., north again from x + 16.
+		// The streets: north from the start (x .. x + width - 1), across along z -24.., north again 16 over.
 		final int east = x + 16;
+		final int mirror = 2 * x + width - 1;
 		final List<String> build = new ArrayList<>();
-		build.add(String.format(Locale.ROOT, "fill %d -60 -66 %d %d 6 %s", x - 8, east + width + 7, top, wall));
-		build.add(String.format(Locale.ROOT, "fill %d -60 %d %d -50 6 minecraft:air", x, -24 - width + 1, x + width - 1));
-		build.add(String.format(Locale.ROOT, "fill %d -60 %d %d -50 -24 minecraft:air", x, -24 - width + 1, east + width - 1));
-		build.add(String.format(Locale.ROOT, "fill %d -60 -66 %d -50 -24 minecraft:air", east, east + width - 1));
+		final java.util.function.IntUnaryOperator at = bx -> turn > 0 ? bx : mirror - bx;
+		build.add(String.format(Locale.ROOT, "fill %d -60 -66 %d %d 6 %s", at.applyAsInt(x - 8), at.applyAsInt(east + width + 7), top, wall));
+		build.add(String.format(Locale.ROOT, "fill %d -60 %d %d -50 6 minecraft:air", at.applyAsInt(x), -24 - width + 1, at.applyAsInt(x + width - 1)));
+		build.add(String.format(Locale.ROOT, "fill %d -60 %d %d -50 -24 minecraft:air", at.applyAsInt(x), -24 - width + 1, at.applyAsInt(east + width - 1)));
+		build.add(String.format(Locale.ROOT, "fill %d -60 -66 %d -50 -24 minecraft:air", at.applyAsInt(east), at.applyAsInt(east + width - 1)));
 		if (steps) {
 			// A step up 12 blocks into the last street, and back down 12 further on.
-			build.add(String.format(Locale.ROOT, "fill %d -60 -48 %d -60 -36 minecraft:stone", east, east + width - 1));
+			build.add(String.format(Locale.ROOT, "fill %d -60 -48 %d -60 -36 minecraft:stone", at.applyAsInt(east), at.applyAsInt(east + width - 1)));
 		}
 		// (The horse starts in the middle of the first street.)
 		final double startX = x + width * 0.5;
@@ -3818,7 +3827,7 @@ public final class RideFeelTest implements ClientGameTest {
 		final StringBuilder trace = new StringBuilder();
 		for (int i = 0; i < 500; i++) {
 			ctx.waitTick();
-			final double hx = horseX(ctx);
+			final double hx = startX + (horseX(ctx) - startX) * turn;
 			final double hz = horseZ(ctx);
 			if (leg == 0 && hz < -24.0 - width * 0.5 + 3.0) {
 				leg = 1;
@@ -3826,7 +3835,7 @@ public final class RideFeelTest implements ClientGameTest {
 				leg = 2;
 			}
 			// The rider turns the view toward the street ahead, 15 degrees a tick, as a player swings the mouse.
-			final float wanted = leg == 1 ? 90.0F : 0.0F;
+			final float wanted = leg == 1 ? 90.0F * turn : 0.0F;
 			look += Mth.clamp(wanted - look, -15.0F, 15.0F);
 			final float view = look;
 			input.lookAt(180.0F + view, 10.0F);

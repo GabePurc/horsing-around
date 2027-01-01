@@ -1,6 +1,6 @@
 # Horsing Around
 
-A Minecraft mod (Fabric and Forge 1.20.1 to 26.3, NeoForge 1.21.1 and 26.x, Mojang names) that makes horse riding feel weighty and
+A Minecraft mod (Fabric and Forge 1.20.1 to 26.4, NeoForge 1.21.1 and 26.x, Mojang names) that makes horse riding feel weighty and
 alive. Red Dead Redemption 2 is the feel target; vanilla is the style boundary. The user guides the feel; Claude is the sole
 developer.
 
@@ -70,7 +70,7 @@ then read that range.
 
 ## Build and test
 
-All versions build from the one `src/` with Stonecutter. `src/` reads as 26.3 code (Java 25); older versions' code sits in
+All versions build from the one `src/` with Stonecutter. `src/` reads as 26.3 code (Java 25); other versions' code sits in
 `//?` comments. Gradle picks the JDK. Jars land in `versions/<version>/build/libs/`.
 
 While developing (user, 2026-11-05), test only what you're changing: `./gradlew :26.3:build`, then `./gradlew :26.3:runClientGameTest`

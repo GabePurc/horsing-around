@@ -483,6 +483,7 @@ public final class Awareness {
 	private static float furthestRoom;
 	private static int furthestKind;
 	private static float lineReach;
+	private static float lineRoom;
 
 	/**
 	 * Plays out the candidate ways at {@code scale} of the pace, the way taken last time first (a good bound to cut the
@@ -538,6 +539,7 @@ public final class Awareness {
 		if (full) {
 			if (hold == 0) {
 				lineReach = rollReach;
+				lineRoom = rollRoom;
 			}
 			if (rollReach > furthest) {
 				furthest = rollReach;
@@ -549,8 +551,10 @@ public final class Awareness {
 		}
 		if (!rollClear) {
 			// (A way that just runs off sideways, along a cliff edge or a wall, without getting on, is no way on; nor one that
-			// meets a drop no further on than straight ahead would: at a cliff edge it stays put.)
-			if (rollRoom < commit || rollKind == OUT || rollKind == DANGER && rollReach < lineReach + PATH_PARTIAL_GAIN) {
+			// meets a drop no further on than straight ahead would: at a cliff edge it stays put. Nor, with no room left to
+			// stop straight ahead, one that meets a wall no further on: at the end of a street it slows on the line, rather
+			// than swerving to either side for the bit of room the swerve itself takes up.)
+			if (rollRoom < commit || rollKind == OUT || (rollKind == DANGER || lineRoom < commit) && rollReach < lineReach + PATH_PARTIAL_GAIN) {
 				return;
 			}
 			// (Meeting something at all costs: it will have to go round it after all, the sooner the more.)
