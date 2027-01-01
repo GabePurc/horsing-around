@@ -1,0 +1,38 @@
+# Opens an issue when Minecraft or a mod we support updates, so we hear before players do (scripts/check-updates.rb says
+# what it checks and how). Once a day, or by hand (Actions > updates > Run workflow). A PR that changes the check runs it
+# without writing anything.
+name: updates
+on:
+  schedule:
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+    inputs:
+      weekly:
+        description: Include the Monday list of every other mod
+        type: boolean
+      dry-run:
+        description: Only print what it would do
+        type: boolean
+  pull_request:
+    branches: [main]
+    paths: [scripts/check-updates.rb, .github/workflows/updates.yml]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: updates-${{ github.event_name }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for updates
+        run: >
+          ruby scripts/check-updates.rb
+          ${{ (github.event_name == 'pull_request' || inputs.dry-run) && '--dry-run' || '' }}
+          ${{ (github.event_name == 'pull_request' || inputs.weekly) && '--weekly' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
