@@ -38,7 +38,7 @@ public final class TestMixinPlugin implements IMixinConfigPlugin {
 			/*mixins.add("HorseModelAccessor");
 			*///?}
 			// (The store clips' frame timer: they're 26.3's alone.)
-			//? if >=26.3
+			//? if =26.3
 			mixins.add("DeltaTrackerTimerAccessor");
 		}
 		return mixins;

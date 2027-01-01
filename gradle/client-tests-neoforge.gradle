@@ -27,7 +27,7 @@ sourceSets {
 		gametest.java.exclude 'dev/horsingaround/gametest/LivestockTest.java'
 	}
 	// (26.3's alone until their compat packs move, issue 127: as on Fabric, client-tests.gradle.)
-	if (!sc.current.parsed.matches('>=26.3')) {
+	if (sc.current.version != '26.3') {
 		gametest.java.exclude(['StoreMediaTest', 'GalleryTest', 'ClipCursor', 'IcyFeaturesTest', 'RealCameraTest'].collect { "dev/horsingaround/gametest/${it}.java".toString() })
 	}
 }
@@ -50,7 +50,7 @@ tasks.named("processGametestResources") {
 
 // Light test games on 26.3 load these performance mods, as on Fabric (NeoForge builds of the same versions), unless
 // -PplainGame; the other versions run without for now.
-if (sc.current.parsed.matches('>=26.3') && !project.hasProperty("plainGame")) {
+if (sc.current.version == '26.3' && !project.hasProperty("plainGame")) {
 	dependencies {
 		gametestRuntimeOnly "maven.modrinth:sodium:zqgcaQxE"          // mc26.3-0.9.3-beta.4-neoforge (0.9.2 fails on this NeoForge)
 		gametestRuntimeOnly "maven.modrinth:lithium:1rb9wI5K"         // mc26.3-0.26.2-neoforge

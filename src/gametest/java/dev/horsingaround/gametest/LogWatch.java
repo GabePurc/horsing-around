@@ -65,7 +65,7 @@ final class LogWatch extends AbstractAppender implements AutoCloseable {
 	private static final String[] OFFLINE = {
 		"java.net.", "UnknownHostException", "WebSocket", "Bad Gateway", "AuthFailed", "ForbiddenOperationException",
 		"com.mojang.realmsclient", "Online Emotes handshake", "Failed to retrieve profile key pair",
-		"AuthenticationUnavailableException", "Failed to get system info for"
+		"AuthenticationUnavailableException", "Failed to get system info for", "Failed retrieving info for group"
 	};
 
 	private static boolean offline(final String line) {

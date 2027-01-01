@@ -1,18 +1,18 @@
 # Building for several Minecraft versions
 
-One jar per group of versions, 1.20.1 to 26.3, all from the one `src/` with [Stonecutter](https://stonecutter.kikugie.dev/). 26.3 is the
+One jar per group of versions, 1.20.1 to 26.4.1, all from the one `src/` with [Stonecutter](https://stonecutter.kikugie.dev/). 26.3 is the
 main version: `src/` reads as 26.3 code, and only it has compat runs.
 
 ## Layout
 
 - `settings.gradle` lists the versions; each is a project `:<version>` with its numbers in `versions/<version>/gradle.properties`.
-- `build.gradle` runs per version. `loom-back-compat` picks Fabric Loom: plain for 26.x (unobfuscated), remapping with Mojang names before,
-  so dependencies use `modImplementation` etc. Before 26 the mixin annotation processor makes refmaps (`loom.mixin.useLegacyMixinAp`)
+- `build.gradle` runs per version. `loom-back-compat` picks Fabric Loom: plain for 26.x (unobfuscated), remapping with Mojang names before.
+  Before 26 the mixin annotation processor makes refmaps (`loom.mixin.useLegacyMixinAp`)
   and `build.gradle` names them in the mixin configs, because Loom's own step adds nothing on a clean configuration-cached build, which is
   every GitHub build. `checkRefmaps` fails a jar without them. Without one the game crashes with intermediary names in "could not find any targets".
 - Java: 25 for 26.x, 21 from 1.20.5, 17 before. `src/` must compile at Java 17 (no `switch` patterns, `_`, `getFirst()`/`getLast()`, `Math.clamp`).
 - `fabric.mod.json` and the mixin configs get `${minecraft}` and `${java}` per version. Below loader 0.16, MixinExtras is bundled.
-- NeoForge: `<version>-neoforge` projects (26.3, 26.2, 26.1.2, 1.21.1) build the same `src/` with `build.neoforge.gradle`. Code for one loader
+- NeoForge: `<version>-neoforge` projects (26.4.1, 26.3, 26.2, 26.1.2, 1.21.1) build the same `src/` with `build.neoforge.gradle`. Code for one loader
   sits in `fabric/` or `neoforge/` packages or behind `//? if neoforge`; common code goes through `Platform`. Mojang names, so no refmap.
 - Forge: `<version>-forge` projects, one Minecraft version each. `forge/` packages or `//? if fabric {} elif neoforge {} else {}`;
   `mods.toml`; the manifest lists the mixin configs. Forge's API changes in `forge/`: payload types from 1.20.5, a bus per event from
@@ -97,7 +97,7 @@ Data pack tag folders are plural (`processResources` renames them), resource loc
 
 ## Status
 
-Build and pass the audit, on Fabric and (the named version alone) on Forge: 26.3, 26.2, 26.1.2, 1.21.11, 1.21.10 (covers 1.21.9), 1.21.8 (1.21.6-7), 1.21.5, 1.21.4, 1.21.3 (1.21.2), 1.21.1 (1.21), 1.20.6
+Build and pass the audit, on Fabric and (the named version alone) on Forge: 26.4.1 (26.4), 26.3, 26.2, 26.1.2, 1.21.11, 1.21.10 (covers 1.21.9), 1.21.8 (1.21.6-7), 1.21.5, 1.21.4, 1.21.3 (1.21.2), 1.21.1 (1.21), 1.20.6
 (1.20.5), 1.20.4 (1.20.3), 1.20.2, 1.20.1 (1.20). A jar covering several is built against the named one.
 
 ## Gaps on older versions

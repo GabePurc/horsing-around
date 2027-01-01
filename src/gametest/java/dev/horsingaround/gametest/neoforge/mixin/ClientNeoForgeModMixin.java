@@ -15,7 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(value = ClientNeoForgeMod.class, remap = false)
 abstract class ClientNeoForgeModMixin {
-	//? if >=26.1 {
+	// (Lambdas are numbered in the order they are written: look it up again with javap on a new NeoForge.)
+	//? if >=26.4 {
+	/*@Inject(method = "lambda$new$17(Lnet/neoforged/neoforge/client/event/ClientPlayerNetworkEvent$LoggingOut;)V", at = @At("HEAD"), cancellable = true)
+	*///?} else if >=26.1 {
 	@Inject(method = "lambda$new$0(Lnet/neoforged/neoforge/client/event/ClientPlayerNetworkEvent$LoggingOut;)V", at = @At("HEAD"), cancellable = true)
 	//?} else
 	/*@Inject(method = "lambda$new$1(Lnet/neoforged/neoforge/client/event/ClientPlayerNetworkEvent$LoggingOut;)V", at = @At("HEAD"), cancellable = true)*/

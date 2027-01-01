@@ -11,6 +11,21 @@ stonecutter.parameters {
 	// The loader this node builds for, for //? if neoforge (the NeoForge nodes are named <version>-neoforge, the Forge one
 	// <version>-forge).
 	constants.match(current.project.endsWith('-neoforge') ? 'neoforge' : current.project.endsWith('-forge') ? 'forge' : 'fabric', 'fabric', 'neoforge', 'forge')
+	// 26.4 dropped Mth.clamp.
+	replacements.regex(current.parsed.matches('>=26.4')) {
+		replace '\\bMth\\.clamp\\(', 'dev.horsingaround.ride.Clamp.clamp(', '(?!)', 'unused'
+	}
+	// 26.4 draws the GUI without handing the mouse and the partial tick along (GuiGraphicsExtractor has them), gave its
+	// pipelines a class of their own, and a widget lights up for the mouse or the keyboard, whichever was used last.
+	replacements.regex(current.parsed.matches('>=26.4')) {
+		replace 'graphics, final int mouseX, final int mouseY, final float a\\b', 'graphics', '(?!)', 'unused'
+		replace '\\(graphics, mouseX, mouseY, a\\)', '(graphics)', '(?!)', 'unused'
+		replace 'graphics, final DeltaTracker deltaTracker', 'graphics', '(?!)', 'unused'
+		replace '\\(graphics, deltaTracker\\)', '(graphics)', '(?!)', 'unused'
+		replace 'net\\.minecraft\\.client\\.renderer\\.RenderPipelines;', 'net.minecraft.client.gui.GuiPipeline;', '(?!)', 'unused'
+		replace '\\bRenderPipelines\\.GUI_TEXTURED\\b', 'GuiPipeline.TEXTURED', '(?!)', 'unused'
+		replace '\\bisHoveredOrFocused\\(\\)', 'isHighlighted()', '(?!)', 'unused'
+	}
 	// The tests' harness (src/gametest/.../harness) hooks the GPU layer, which 26.3 moved from com.mojang.blaze3d to
 	// com.mojang.renderpearl, and the keyboard, whose keys went from GLFW key codes to SDL scancodes.
 	replacements.string(current.parsed.matches('<26.3')) {

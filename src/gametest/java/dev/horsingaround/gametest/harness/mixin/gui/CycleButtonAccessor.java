@@ -25,6 +25,9 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.network.chat.Component;
 
+//? if >=26.4 {
+/*@Mixin(net.minecraft.client.gui.components.AbstractCycleButton.class)
+*///?} else
 @Mixin(CycleButton.class)
 public interface CycleButtonAccessor {
 	@Accessor

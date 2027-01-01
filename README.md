@@ -137,9 +137,9 @@ Something not getting along? [Open an issue](https://github.com/GabePurc/horsing
 
 ## Requirements
 
-- **Fabric:** Minecraft 1.20.1 to 26.3, Fabric Loader 0.14.25 or newer (or whatever your Fabric API needs) and Fabric API. Mod Menu is optional.
-- **NeoForge:** Minecraft 1.21.1, 26.1.2, 26.2 or 26.3, with NeoForge for that version.
-- **Forge:** Minecraft 1.20.1, 1.20.2, 1.20.4, 1.20.6, 1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2 or 26.3, with Forge for that version.
+- **Fabric:** Minecraft 1.20.1 to 26.4.1, Fabric Loader 0.14.25 or newer (or whatever your Fabric API needs) and Fabric API. Mod Menu is optional.
+- **NeoForge:** Minecraft 1.21.1, 26.1.2, 26.2, 26.3 or 26.4.1, with NeoForge for that version.
+- **Forge:** Minecraft 1.20.1, 1.20.2, 1.20.4, 1.20.6, 1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2, 26.3 or 26.4.1, with Forge for that version.
 
 ## Buy me a coffee, get a hat
 

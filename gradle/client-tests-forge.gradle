@@ -19,7 +19,7 @@ sourceSets {
 	gametest.java.exclude 'dev/horsingaround/gametest/neoforge/**', 'dev/horsingaround/gametest/PlayScene.java', 'dev/horsingaround/gametest/GeneticsTest.java', 'dev/horsingaround/gametest/LivestockTest.java'
 	gametest.resources.exclude 'fabric.mod.json', 'META-INF/neoforge.mods.toml', 'horsingaround-gametest-neoforge.mixins.json'
 	// (26.3's alone until their compat packs move, issue 127: as on Fabric, client-tests.gradle.)
-	if (!sc.current.parsed.matches('>=26.3')) {
+	if (sc.current.version != '26.3') {
 		gametest.java.exclude(['StoreMediaTest', 'GalleryTest', 'ClipCursor', 'IcyFeaturesTest', 'RealCameraTest'].collect { "dev/horsingaround/gametest/${it}.java".toString() })
 	}
 }
