@@ -21,6 +21,8 @@ package dev.horsingaround.gametest.harness.impl.util;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
@@ -116,6 +118,7 @@ public final class DedicatedServerImplUtil {
 	private static void setupServer(Properties customServerProperties) {
 		Properties serverProperties = new Properties();
 		serverProperties.putAll(DEFAULT_SERVER_PROPERTIES);
+		serverProperties.setProperty("server-port", String.valueOf(freePort()));
 		serverProperties.putAll(customServerProperties);
 
 		try {
@@ -124,6 +127,15 @@ public final class DedicatedServerImplUtil {
 			}
 		} catch (IOException e) {
 			LOGGER.error("Failed to write server properties", e);
+		}
+	}
+
+	// Two versions' tests can run a server at once, so none may sit on Minecraft's default port.
+	private static int freePort() {
+		try (ServerSocket socket = new ServerSocket(0)) {
+			return socket.getLocalPort();
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
 		}
 	}
 }
