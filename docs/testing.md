@@ -93,15 +93,17 @@ most players run the plain model.
 
 ## Compatibility
 
+Updates to Minecraft and these mods open issues (`scripts/check-updates.rb`).
+
 `./gradlew runCompat --continue` (26.3) runs tests in a production game per pack of popular mods (`compatPacks` in
-`gradle/compat.gradle`). Results: `build/run/compat/<pack>/`.
+`gradle/compat.gradle`), into `build/run/compat/<pack>/`.
 `-PcompatSections`, `-PcompatTests` change what runs. Play with a pack: `./gradlew playCompat<Pack>`,
 with worlds kept in `build/run/play/<pack>/`. Icy's boots onto a horse pulling a cart, Spatial GUI onto
 a saddled one (`-Pscene=wagon`, `horse`, `saddled`, or `none`; `-PsceneCheck=1` shoots and quits).
 
 The `icys` pack rides an American Paint (`TestHorse`) through the horse tests, which must pass as on a vanilla horse;
-`MountsTest` also checks a Friesian under both riding styles and the breeds' traits. `IcyFeaturesTest` (`-PcompatTests=icy`) rides Icy's gear on
-this mod's riding; while working on carts, `-PcompatSections=` runs only some of it (names in `runTest`).
+`MountsTest` also checks a Friesian under both riding styles and the breeds' traits. `IcyFeaturesTest` (`-PcompatTests=icy`) rides
+Icy's gear on this mod's riding; `-PcompatSections=` runs only some of it.
 
 Horse mods with no 26.3 build run in dev games on their own (`gradle/client-tests-neoforge.gradle`): `./gradlew :1.20.1-forge:runCompat`,
 `:1.21.1-neoforge:runCompat`, or one pack: `genetics`, `geneticsRide` (our ride tests on its horse), `livestock`, `livestockGenetics`.
